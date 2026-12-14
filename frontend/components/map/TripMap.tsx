@@ -33,6 +33,8 @@ type Props = {
   focusStop: { index: number; key: number } | null;
   /** The drawer covers the bottom of the map; keep focused places above it. */
   drawerOpen: boolean;
+  /** A demo on the product page: no controls, and page scrolling passes through the map. */
+  showcase?: boolean;
 };
 
 function webglAvailable() {
@@ -57,7 +59,7 @@ function addRouteLayers(map: MapLibre) {
     layout: { "line-cap": "round" }, paint: { "line-color": color, "line-width": 3, "line-dasharray": [2, 1.5] } });
 }
 
-export default function TripMap({ data, theme, visible, selected, onSelect, focusStop, drawerOpen }: Props) {
+export default function TripMap({ data, theme, visible, selected, onSelect, focusStop, drawerOpen, showcase = false }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibre | null>(null);
   const [ready, setReady] = useState(false);
@@ -76,6 +78,7 @@ export default function TripMap({ data, theme, visible, selected, onSelect, focu
   const projectionRef = useRef<Projection>("globe");
   const onSelectRef = useRef(onSelect);
   const hasDataRef = useRef(Boolean(data));
+  const showcaseRef = useRef(showcase);
   const unframedRef = useRef(false);
   const frameRef = useRef<(animate?: boolean) => void>(() => {});
   useEffect(() => { themeRef.current = theme; projectionRef.current = projection; onSelectRef.current = onSelect; hasDataRef.current = Boolean(data); });
@@ -85,7 +88,8 @@ export default function TripMap({ data, theme, visible, selected, onSelect, focu
     if (!container.current || failed) return;
     const intro = !reducedMotion();
     const map = new MapLibre({ container: container.current, style: STYLES[themeRef.current], center: WORLD.center,
-      zoom: intro ? 0.9 : WORLD.zoom, attributionControl: { compact: true }, maxPitch: 60 });
+      zoom: intro ? 0.9 : WORLD.zoom, attributionControl: { compact: true }, maxPitch: 60,
+      cooperativeGestures: showcaseRef.current });
     mapRef.current = map;
     map.on("style.load", () => {
       map.setProjection({ type: projectionRef.current });
@@ -169,9 +173,12 @@ export default function TripMap({ data, theme, visible, selected, onSelect, focu
     if (unframedRef.current) return;
     if (!bounds) { map.flyTo({ ...WORLD, duration }); return; }
     // Keep the route clear of the overlays: title card (top left), trip overview (right, large screens), legend (bottom).
-    const overview = window.innerWidth >= 1024 && width > 520;
+    const overview = !showcase && window.innerWidth >= 1024 && width > 520;
     const vertical = Math.min(150, height / 4);
-    const padding = { top: vertical, bottom: vertical, left: Math.min(70, width / 8), right: overview ? 240 : Math.min(60, width / 6) };
+    // The showcase has the question across the top and the trip summary at the bottom left.
+    const padding = showcase
+      ? { top: Math.min(140, height / 4), bottom: Math.min(170, height / 3.5), left: Math.min(60, width / 8), right: Math.min(60, width / 8) }
+      : { top: vertical, bottom: vertical, left: Math.min(70, width / 8), right: overview ? 240 : Math.min(60, width / 6) };
     const camera = map.cameraForBounds(bounds, { padding, maxZoom: 12 });
     if (!camera || !Number.isFinite(camera.zoom ?? NaN)) return;
     map.fitBounds(bounds, { padding, maxZoom: 12, duration, essential: true, curve: 1.6 });
@@ -274,6 +281,7 @@ export default function TripMap({ data, theme, visible, selected, onSelect, focu
           </span>, el, `leg-${i}`);
       })}
 
+      {!showcase && <>
       {/* Cursor coordinates, bottom left */}
       <div className="pointer-events-none absolute bottom-4 left-4 hidden font-mono text-[11px] leading-relaxed text-slate-500 xl:block dark:text-slate-400" aria-hidden>
         {cursor ? <>X: {cursor.lng.toFixed(6)}<br />Y: {cursor.lat.toFixed(6)}</> : <>X: —<br />Y: —</>}
@@ -297,6 +305,7 @@ export default function TripMap({ data, theme, visible, selected, onSelect, focu
           </button>
         </div>
       </div>
+      </>}
 
       {!ready && <div className="pointer-events-none absolute inset-0 grid place-items-center"><MapPin className="size-6 animate-pulse text-slate-400" /></div>}
     </div>
