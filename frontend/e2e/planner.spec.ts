@@ -3,13 +3,18 @@ import { test, expect, type Page } from "@playwright/test";
 const user = { id: "00000000-0000-4000-8000-000000000001", email: "test@example.com", name: "Test User", emailVerified: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
 const session = { session: { id: "test-session", userId: user.id, token: "test-cookie-token", expiresAt: new Date(Date.now() + 3600000).toISOString(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, user };
 
+const SESSION_COOKIE = "__Secure-neon-auth.session_token";
+const sessionCookie = `${SESSION_COOKIE}=test-cookie-token; Path=/; Secure; HttpOnly; SameSite=Lax`;
+
 async function mockAuth(page: Page, initiallySignedIn: boolean, initiallyVerified = true) {
+  // The server renders the product page unless a session cookie is present, as it would be after Neon Auth signs in.
+  if (initiallySignedIn) await page.context().addCookies([{ name: SESSION_COOKIE, value: "test-cookie-token", domain: "127.0.0.1", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
   let signedIn = initiallySignedIn;
   let verified = initiallyVerified;
   await page.route("**/api/auth/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/email-otp/verify-email")) { verified = true; return route.fulfill({ json: { status: true, user: { ...user, emailVerified: true } } }); }
-    if (path.endsWith("/sign-in/email")) { signedIn = true; return route.fulfill({ json: { token: "test-cookie-token", user, redirect: false } }); }
+    if (path.endsWith("/sign-in/email")) { signedIn = true; return route.fulfill({ json: { token: "test-cookie-token", user, redirect: false }, headers: { "Set-Cookie": sessionCookie } }); }
     if (path.endsWith("/sign-out")) { signedIn = false; return route.fulfill({ json: { success: true } }); }
     if (path.endsWith("/token")) return route.fulfill({ json: signedIn ? { token: "test-access-token" } : null });
     return route.fulfill({ json: signedIn ? { ...session, user: { ...user, emailVerified: verified } } : null });
@@ -29,15 +34,33 @@ async function authenticated(page: Page) {
   });
 }
 
+test("signed-out visitors get the product page and its live estimate", async ({ page }) => {
+  await mockAuth(page, false);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Describe the trip. Get the whole route." })).toBeVisible();
+  const estimate = page.locator("#budget");
+  const midRange = await estimate.getByText(/₹.* to ₹/).first().textContent();
+  await estimate.getByRole("radio", { name: "Luxury" }).click();
+  await estimate.getByRole("button", { name: "More adults" }).click();
+  await expect(estimate.getByText("2 rooms, 6 nights")).toBeVisible();
+  expect(await estimate.getByText(/₹.* to ₹/).first().textContent()).not.toBe(midRange);
+  await page.getByText("Is it free?").click();
+  await expect(page.getByText(/daily planning limit/)).toBeVisible();
+});
+
 test("sign-in, signup and password recovery forms are accessible", async ({ page }) => {
   await mockAuth(page, false);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
-  await page.getByRole("button", { name: "Create an account" }).click();
-  await expect(page.getByLabel("Password")).toHaveAttribute("minlength", "12");
-  await page.getByRole("button", { name: "Back to sign in" }).click();
-  await page.getByRole("button", { name: "Forgot password?" }).click();
-  await expect(page.getByRole("button", { name: "Send reset link" })).toBeVisible();
+  await page.getByRole("navigation").getByRole("button", { name: "Sign in", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Create an account" }).click();
+  await expect(dialog.getByLabel("Password")).toHaveAttribute("minlength", "12");
+  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
+  await dialog.getByRole("button", { name: "Forgot password?" }).click();
+  await expect(dialog.getByRole("button", { name: "Send reset link" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 });
 
 test("authenticated messages carry the token and retry with the same request ID", async ({ page }) => {
@@ -117,19 +140,21 @@ test("CSP has a fresh script nonce and denies framing", async ({ page }) => {
   expect(policy).toContain("'strict-dynamic'");
   const second = await page.reload();
   expect(second!.headers()["content-security-policy"]).not.toBe(policy);
-  await expect(page.getByRole("heading", { name: "Trip Planner", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Describe the trip. Get the whole route." })).toBeVisible();
 });
 
 test("password sign-in and sign-out clear the authenticated view", async ({ page }) => {
   await mockAuth(page, false);
   await page.route("http://127.0.0.1:8100/**", (route) => route.fulfill({ json: [], headers: { "Access-Control-Allow-Origin": "http://127.0.0.1:3100" } }));
   await page.goto("/");
-  await page.getByLabel("Email", { exact: true }).fill("test@example.com");
-  await page.getByLabel("Password", { exact: true }).fill("test-password-123");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Sign in", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Email", { exact: true }).fill("test@example.com");
+  await dialog.getByLabel("Password", { exact: true }).fill("test-password-123");
+  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Describe the trip. Get the whole route." })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("trip-planner:auth"))).toBeNull();
 });
 

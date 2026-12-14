@@ -7,6 +7,12 @@
 @theme inline {
   --font-sans: Arial, Helvetica, sans-serif;
   --font-mono: Consolas, monospace;
+  --font-brand: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  /* Product page palette: backwater greens under a monsoon sky. */
+  --color-ink: #0b2b30;
+  --color-mist: #eef3f1;
+  --color-lagoon: #115e59;
+  --color-marigold: #f5b83d;
 }
 
 :root {
@@ -82,4 +88,21 @@ body {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Product page: the hero prompt types itself, then the route arrives on the map. */
+@keyframes caret-blink { 50% { opacity: 0; } }
+.caret { animation: caret-blink 1s steps(1) infinite; }
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.rise-in { animation: rise-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+dialog.auth-dialog::backdrop { background: rgb(11 43 48 / 0.55); backdrop-filter: blur(4px); }
+dialog.auth-dialog[open] { animation: rise-in 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .caret, .rise-in, dialog.auth-dialog[open] { animation: none; }
 }
