@@ -1,0 +1,47 @@
+services:
+  api:
+    build: .
+    env_file: ${RUNTIME_ENV_FILE:-.env}
+    environment:
+      APP_ENV: production
+      ALLOWED_ORIGINS: https://${APP_DOMAIN:?Set APP_DOMAIN to your HTTPS hostname}
+    restart: unless-stopped
+    init: true
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 128
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+  web:
+    build:
+      context: frontend
+      args:
+        NEXT_PUBLIC_API_URL: https://${APP_DOMAIN:?Set APP_DOMAIN}/api
+    env_file: ${FRONTEND_ENV_FILE:-frontend/.env.local}
+    environment:
+      NEXT_PUBLIC_API_URL: https://${APP_DOMAIN}/api
+      NEON_AUTH_BASE_URL: ${NEON_AUTH_BASE_URL:?Set NEON_AUTH_BASE_URL}
+      APP_ORIGIN: https://${APP_DOMAIN}
+    restart: unless-stopped
+    init: true
+    mem_limit: 512m
+    cpus: 1
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+  gateway:
+    image: caddy:2-alpine
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL for TLS certificate notifications}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web, api]
+    restart: unless-stopped
+volumes:
+  caddy_data:
+  caddy_config:

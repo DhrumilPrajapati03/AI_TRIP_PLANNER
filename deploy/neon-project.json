@@ -1,0 +1,15 @@
+{
+  "project_id": "cold-brook-60939572",
+  "project_name": "AI Trip Planner",
+  "organization_id": "org-crimson-tree-53271959",
+  "region": "aws-ap-southeast-1",
+  "branches": {
+    "development": "br-fancy-fog-aoewivcp",
+    "production": "br-dry-union-ao9oh7om"
+  },
+  "database": "neondb",
+  "runtime_role": "trip_runtime",
+  "auth": "Managed Better Auth",
+  "api_runtime": "FastAPI in Docker",
+  "data_api_enabled": false
+}
