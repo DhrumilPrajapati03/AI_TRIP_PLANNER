@@ -3,6 +3,7 @@ from utils.weather_info import WeatherForecastTool
 from langchain.tools import tool
 from typing import List
 from dotenv import load_dotenv
+from utils import trip_map
 
 class WeatherInfoTool:
     def __init__(self):
@@ -25,17 +26,16 @@ class WeatherInfoTool:
         
         @tool
         def get_weather_forecast(city: str) -> str:
-            """Get weather forecast for a city"""
+            """Get three-hour weather forecasts for the next five days, not arbitrary future travel dates."""
             forecast_data = self.weather_service.get_forecast_weather(city)
-            if forecast_data and 'list' in forecast_data:
-                forecast_summary = []
-                for i in range(len(forecast_data['list'])):
-                    item = forecast_data['list'][i]
-                    date = item['dt_txt'].split(' ')[0]
-                    temp = item['main']['temp']
-                    desc = item['weather'][0]['description']
-                    forecast_summary.append(f"{date}: {temp} degree celcius , {desc}")
-                return f"Weather forecast for {city}:\n" + "\n".join(forecast_summary)
+            days = trip_map.daily_weather(forecast_data) if isinstance(forecast_data, dict) else []
+            if days:
+                trip_map.collector.set_weather(city, days)
+                coord = (forecast_data.get("city") or {}).get("coord") or {}
+                if isinstance(coord.get("lat"), (int, float)) and isinstance(coord.get("lon"), (int, float)):
+                    trip_map.collector.add_stop(city, coord["lat"], coord["lon"])
+                return f"Daily weather forecast for {city}:\n" + "\n".join(
+                    f"{d['date']}: {d['min']}-{d['max']} °C, mostly {d['summary']}" for d in days)
             return f"Could not fetch forecast for {city}"
     
         return [get_current_weather, get_weather_forecast]
