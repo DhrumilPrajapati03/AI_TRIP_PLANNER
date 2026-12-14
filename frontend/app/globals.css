@@ -8,11 +8,15 @@
   --font-sans: Arial, Helvetica, sans-serif;
   --font-mono: Consolas, monospace;
   --font-brand: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
-  /* Product page palette: backwater greens under a monsoon sky. */
-  --color-ink: #0b2b30;
-  --color-mist: #eef3f1;
-  --color-lagoon: #115e59;
-  --color-marigold: #f5b83d;
+  /* Product page: a light editorial canvas with navy and olive chapters. */
+  --color-page: #fbfaf7;
+  --color-ink: #141414;
+  --color-muted: #5f5d58;
+  --color-sand: #eeece5;
+  --color-navy: #172a3a;
+  --color-olive: #343c2c;
+  --color-sage: #b8c78a;
+  --radius-section: 3rem;
 }
 
 :root {

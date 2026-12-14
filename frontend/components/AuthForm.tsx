@@ -16,7 +16,10 @@ type Props = {
   forceLight?: boolean;
 };
 
-const lightOnly = (classes: string) => classes.split(" ").filter((c) => !c.startsWith("dark:")).join(" ");
+// On the product page: no dark-theme colours, and its near-black pill buttons and links instead of the app's teal.
+const lightOnly = (classes: string) => classes.split(" ").filter((c) => !c.startsWith("dark:")).join(" ")
+  .replace("rounded-xl bg-teal-800", "rounded-full bg-ink").replace("hover:bg-teal-900", "hover:bg-black")
+  .replace(/text-teal-800/g, "text-ink").replace(/focus:border-teal-700/g, "focus:border-ink").replace(/ring-teal-700\/(15|30)/g, "ring-ink/15");
 
 const INPUT = "mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none transition focus:border-teal-700 focus:ring-4 focus:ring-teal-700/15 dark:border-slate-600 dark:bg-slate-950 dark:text-white";
 

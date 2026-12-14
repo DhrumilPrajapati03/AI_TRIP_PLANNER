@@ -34,18 +34,37 @@ async function authenticated(page: Page) {
   });
 }
 
-test("signed-out visitors get the product page and its live estimate", async ({ page }) => {
+test("signed-out visitors get the product page, and its choices carry into the planner", async ({ page }) => {
   await mockAuth(page, false);
+  await page.route("http://127.0.0.1:8100/**", (route) => route.fulfill({ json: [], headers: { "Access-Control-Allow-Origin": "http://127.0.0.1:3100" } }));
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Describe the trip. Get the whole route." })).toBeVisible();
-  const estimate = page.locator("#budget");
-  const midRange = await estimate.getByText(/₹.* to ₹/).first().textContent();
-  await estimate.getByRole("radio", { name: "Luxury" }).click();
-  await estimate.getByRole("button", { name: "More adults" }).click();
-  await expect(estimate.getByText("2 rooms, 6 nights")).toBeVisible();
-  expect(await estimate.getByText(/₹.* to ₹/).first().textContent()).not.toBe(midRange);
-  await page.getByText("Is it free?").click();
-  await expect(page.getByText(/daily planning limit/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your whole trip, from one message." })).toBeVisible();
+
+  // Personal choices change the example plan and are saved as trip options.
+  const personal = page.locator("#personal");
+  const before = await personal.getByText(/₹.* to ₹/).first().textContent();
+  await personal.getByRole("radio", { name: "Luxury" }).click();
+  await personal.getByRole("button", { name: "More adults" }).click();
+  await expect(personal.getByText("3 travellers, 2 rooms")).toBeVisible();
+  expect(await personal.getByText(/₹.* to ₹/).first().textContent()).not.toBe(before);
+
+  // The tabs work from the keyboard.
+  await page.getByRole("tab", { name: "Route" }).focus();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tab", { name: "Costs" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).toContainText("Trip total for two");
+
+  // A trip idea waits in the planner after sign-in, with the options chosen above.
+  await page.getByRole("button", { name: /Rajasthan/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
+  await dialog.getByLabel("Email", { exact: true }).fill("test@example.com");
+  await dialog.getByLabel("Password", { exact: true }).fill("test-password-123");
+  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
+  const composer = page.getByRole("textbox", { name: "Message the trip planner" });
+  await expect(composer).toHaveValue(/6 days in Rajasthan/, { timeout: 20000 });
+  await expect(page.getByRole("button", { name: /3 adults/ })).toBeVisible();
 });
 
 test("sign-in, signup and password recovery forms are accessible", async ({ page }) => {
@@ -140,7 +159,7 @@ test("CSP has a fresh script nonce and denies framing", async ({ page }) => {
   expect(policy).toContain("'strict-dynamic'");
   const second = await page.reload();
   expect(second!.headers()["content-security-policy"]).not.toBe(policy);
-  await expect(page.getByRole("heading", { level: 1, name: "Describe the trip. Get the whole route." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your whole trip, from one message." })).toBeVisible();
 });
 
 test("password sign-in and sign-out clear the authenticated view", async ({ page }) => {
@@ -155,7 +174,7 @@ test("password sign-in and sign-out clear the authenticated view", async ({ page
   // The app's code loads on demand after sign-in; the dev server may still be compiling it.
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Describe the trip. Get the whole route." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your whole trip, from one message." })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("trip-planner:auth"))).toBeNull();
 });
 

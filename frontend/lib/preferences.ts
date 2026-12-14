@@ -65,6 +65,30 @@ export function toRequest(p: TripPreferences): TripPreferences | undefined {
   return Object.fromEntries(Object.entries(clean).filter(([, v]) => v !== undefined)) as TripPreferences;
 }
 
+/** Merge choices made outside the planner (the product page) into the saved trip options. */
+export function savePreferences(changes: Partial<TripPreferences>) {
+  try {
+    const saved = localStorage.getItem(KEY);
+    const current = saved ? sanitize(JSON.parse(saved)) : DEFAULT_PREFERENCES;
+    localStorage.setItem(KEY, JSON.stringify(sanitize({ ...current, ...changes })));
+  } catch { /* private mode or unreadable storage: the planner starts with defaults */ }
+}
+
+const DRAFT_KEY = "trip-planner:draft";
+
+/** A trip idea picked on the product page waits in the message box after sign-in. */
+export function saveDraft(text: string) {
+  try { sessionStorage.setItem(DRAFT_KEY, text.slice(0, 2000)); } catch { /* ignore */ }
+}
+
+export function readDraft() {
+  try { return typeof window === "undefined" ? "" : sessionStorage.getItem(DRAFT_KEY) ?? ""; } catch { return ""; }
+}
+
+export function clearDraft() {
+  try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+}
+
 export function usePreferences() {
   const [preferences, setPreferences] = useState<TripPreferences>(DEFAULT_PREFERENCES);
   useEffect(() => {

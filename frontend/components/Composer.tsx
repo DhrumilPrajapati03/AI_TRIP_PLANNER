@@ -2,9 +2,11 @@
 
 import { useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
+import { clearDraft, readDraft } from "@/lib/preferences";
 
 export function Composer({ onSend, disabled }: { onSend: (text: string) => void; disabled: boolean }) {
-  const [text, setText] = useState("");
+  // A trip idea picked on the product page is waiting here after sign-in.
+  const [text, setText] = useState(readDraft);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const resize = () => {
@@ -19,6 +21,7 @@ export function Composer({ onSend, disabled }: { onSend: (text: string) => void;
     if (!value || disabled) return;
     onSend(value);
     setText("");
+    clearDraft();
     requestAnimationFrame(resize);
   };
 
