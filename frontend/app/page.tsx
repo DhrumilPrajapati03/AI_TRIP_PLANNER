@@ -1,5 +1,7 @@
-import { TripPlanner } from "@/components/TripPlanner";
+import { AuthGate } from "@/components/AuthGate";
+import { connection } from "next/server";
 
-export default function Home() {
-  return <TripPlanner />;
+export default async function Home() {
+  await connection();
+  return <AuthGate />;
 }

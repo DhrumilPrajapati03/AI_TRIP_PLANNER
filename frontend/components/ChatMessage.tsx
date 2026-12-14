@@ -8,7 +8,7 @@ import type { Message } from "@/lib/conversations";
 
 function AgentAvatar() {
   return (
-    <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white dark:bg-teal-500 dark:text-stone-950">
+    <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950">
       <Plane className="size-4" />
     </div>
   );
@@ -16,13 +16,13 @@ function AgentAvatar() {
 
 function Markdown({ children }: { children: string }) {
   return (
-    <div className="prose prose-stone max-w-none dark:prose-invert prose-headings:font-semibold prose-table:my-0 prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-a:text-teal-700 dark:prose-a:text-teal-400 prose-th:bg-stone-100 dark:prose-th:bg-stone-800 prose-th:px-3 prose-td:px-3 prose-th:py-2 prose-td:py-2">
+    <div className="prose prose-slate max-w-none dark:prose-invert prose-headings:font-semibold prose-table:my-0 prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-a:text-teal-700 dark:prose-a:text-teal-400 prose-th:bg-slate-100 dark:prose-th:bg-slate-800 prose-th:px-3 prose-td:px-3 prose-th:py-2 prose-td:py-2">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
           // Itineraries often contain wide cost tables: scroll them instead of the page
           table: (props) => (
-            <div className="overflow-x-auto rounded-lg border border-stone-200 dark:border-stone-700">
+            <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
               <table {...props} />
             </div>
           ),
@@ -40,7 +40,7 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-stone-500 transition hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100"
+      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
     >
       {children}
       {label}
@@ -52,9 +52,11 @@ function PlanActions({ content }: { content: string }) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
-    await navigator.clipboard.writeText(content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch { setCopied(false); }
   };
 
   const download = () => {
@@ -63,7 +65,7 @@ function PlanActions({ content }: { content: string }) {
     link.href = url;
     link.download = "travel_plan.md";
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -82,7 +84,7 @@ export function ChatMessage({ message, onRetry }: { message: Message; onRetry?: 
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-stone-900 px-4 py-2.5 text-[15px] text-white dark:bg-stone-100 dark:text-stone-900">
+        <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-slate-900 px-4 py-2.5 text-[15px] text-white dark:bg-slate-100 dark:text-slate-900">
           {message.content}
         </div>
       </div>
@@ -135,7 +137,7 @@ export function ThinkingMessage() {
   return (
     <div className="flex gap-3">
       <AgentAvatar />
-      <div className="flex items-center gap-3 py-1.5 text-sm text-stone-500 dark:text-stone-400">
+      <div className="flex items-center gap-3 py-1.5 text-sm text-slate-500 dark:text-slate-400">
         <span className="flex gap-1">
           {[0, 150, 300].map((delay) => (
             <span

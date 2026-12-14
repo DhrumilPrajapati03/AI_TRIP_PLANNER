@@ -12,7 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendor MapLibre worker copied by scripts/copy-maplibre-worker.cjs.
+    "public/maplibre/**",
   ]),
+  // Plain Node dev scripts are CommonJS.
+  { files: ["scripts/**/*.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
 ]);
 
 export default eslintConfig;

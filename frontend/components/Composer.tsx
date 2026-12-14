@@ -28,11 +28,13 @@ export function Composer({ onSend, disabled }: { onSend: (text: string) => void;
         e.preventDefault();
         submit();
       }}
-      className="flex items-end gap-2 rounded-2xl border border-stone-300 bg-white p-2 shadow-sm transition focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/15 dark:border-stone-700 dark:bg-stone-900 dark:focus-within:border-teal-400"
+      className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 shadow-sm transition focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/15 dark:border-slate-700 dark:bg-slate-900 dark:focus-within:border-teal-400"
     >
       <textarea
         ref={textareaRef}
         rows={1}
+        maxLength={4000}
+        disabled={disabled}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -47,13 +49,13 @@ export function Composer({ onSend, disabled }: { onSend: (text: string) => void;
         }}
         placeholder="Where do you want to go?"
         aria-label="Message the trip planner"
-        className="max-h-[200px] flex-1 resize-none bg-transparent px-2 py-1.5 text-[15px] outline-none placeholder:text-stone-400 dark:placeholder:text-stone-500"
+        className="max-h-[200px] flex-1 resize-none bg-transparent px-2 py-1.5 text-[15px] outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
       />
       <button
         type="submit"
         disabled={disabled || !text.trim()}
         aria-label="Send"
-        className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400 dark:bg-teal-500 dark:text-stone-950 dark:hover:bg-teal-400 dark:disabled:bg-stone-800 dark:disabled:text-stone-600"
+        className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-600"
       >
         <ArrowUp className="size-4" />
       </button>

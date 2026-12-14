@@ -1,39 +1,44 @@
+import { authClient } from "./auth/client";
+import type { TripPreferences } from "./preferences";
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export type Message = { id: string; role: "user" | "assistant"; content: string; error?: boolean; request_id?: string; trip_map?: unknown };
+export type Conversation = { id: string; title: string; created_at?: string; updated_at: string };
+export type PendingRequest = { id: string; question: string; status: "running" | "failed"; lease_expires_at: string };
+export type QueryRequest = { question: string; thread_id: string; request_id: string; preferences?: TripPreferences };
+export type QueryResponse = { answer: string; trip_map?: unknown; thread_id: string; request_id: string };
 
-export type HistoryMessage = { role: "user" | "assistant"; content: string };
-
-export type QueryRequest = {
-  question: string;
-  thread_id: string | null;
-  history: HistoryMessage[];
-};
-
-export type QueryResponse = { answer: string; thread_id: string };
-
-export async function sendQuery(body: QueryRequest): Promise<QueryResponse> {
-  let res: Response;
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  // Neon Auth 0.6 caches /token as a session-shaped response. Force this request
+  // through the SDK fetch path so the separate API always receives { token }.
+  const { data, error } = await authClient.token({ fetchOptions: { headers: { "X-Force-Fetch": "true" } } });
+  if (error || !data?.token) throw new Error("Please sign in again.");
+  let response: Response;
   try {
-    res = await fetch(`${API_URL}/query`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+    response = await fetch(`${API_URL}${path}`, {
+      ...init, cache: "no-store", signal: AbortSignal.timeout(path === "/query" ? 135000 : 15000),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.token}`, ...init.headers },
     });
   } catch {
-    throw new Error(`Can't reach the trip planner backend at ${API_URL}. Is it running?`);
+    throw new Error("The server could not be reached or the request timed out. Retry to check for your saved answer.");
   }
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new Error(data?.error ?? `The agent failed to respond (HTTP ${res.status}).`);
-  }
-  return data as QueryResponse;
+  if (response.status === 204) return undefined as T;
+  const result = await response.json().catch(() => undefined);
+  if (response.status === 401) await authClient.signOut();
+  if (!response.ok) throw new Error(result?.error ?? `Request failed (HTTP ${response.status}).`);
+  if (result === undefined) throw new Error("The server returned an invalid response.");
+  return result as T;
 }
+
+export const sendQuery = (body: QueryRequest) => api<QueryResponse>("/query", { method: "POST", body: JSON.stringify(body) });
+export const listConversations = () => api<Conversation[]>("/conversations");
+export const loadMessages = (id: string) => api<Message[]>(`/conversations/${id}/messages`);
+export const loadPending = (id: string) => api<PendingRequest | null>(`/conversations/${id}/pending`);
+export const deleteConversation = (id: string) => api<void>(`/conversations/${id}`, { method: "DELETE" });
 
 export async function checkHealth(): Promise<boolean> {
   try {
-    const res = await fetch(`${API_URL}/health`, { cache: "no-store" });
+    const res = await fetch(`${API_URL}/ready`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
     return res.ok;
-  } catch {
-    return false;
-  }
+  } catch { return false; }
 }
