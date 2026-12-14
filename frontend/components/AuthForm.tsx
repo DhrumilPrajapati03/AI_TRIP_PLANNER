@@ -12,11 +12,16 @@ type Props = {
   /** Called after a sign-in, sign-up or verification succeeds. */
   onAuthenticated: () => void | Promise<void>;
   onSignOut?: () => void;
+  /** The product page is light only; ignore the app's dark theme there. */
+  forceLight?: boolean;
 };
+
+const lightOnly = (classes: string) => classes.split(" ").filter((c) => !c.startsWith("dark:")).join(" ");
 
 const INPUT = "mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none transition focus:border-teal-700 focus:ring-4 focus:ring-teal-700/15 dark:border-slate-600 dark:bg-slate-950 dark:text-white";
 
-export function AuthForm({ session, initialMode = "signin", onAuthenticated, onSignOut }: Props) {
+export function AuthForm({ session, initialMode = "signin", onAuthenticated, onSignOut, forceLight = false }: Props) {
+  const tone = (classes: string) => forceLight ? lightOnly(classes) : classes;
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -85,36 +90,36 @@ export function AuthForm({ session, initialMode = "signin", onAuthenticated, onS
     : "Sign in to pick up your trips where you left them.";
 
   return <div>
-    <h2 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">{heading}</h2>
-    <p className="mt-1.5 text-[15px] break-words text-slate-600 dark:text-slate-400">{intro}</p>
-    <form onSubmit={submit} className="mt-6 space-y-4">
+    <h2 className={tone("text-2xl font-semibold tracking-tight text-slate-950 dark:text-white")}>{heading}</h2>
+    <p className={tone("mt-1.5 text-[15px] break-words text-slate-600 dark:text-slate-400")}>{intro}</p>
+    <form onSubmit={submit} className={tone("mt-6 space-y-4")}>
       {verify ? <>
-        <button type="button" disabled={busy} onClick={() => void sendCode()} className="text-sm font-medium text-teal-800 underline underline-offset-4 dark:text-teal-300">Send me a code</button>
-        <label className="block text-sm font-medium text-slate-800 dark:text-slate-200">Verification code
-          <input required inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={6} pattern="[0-9]{6}" value={otp} onChange={(e) => setOtp(e.target.value)} className={`${INPUT} tracking-[0.4em]`} />
+        <button type="button" disabled={busy} onClick={() => void sendCode()} className={tone("text-sm font-medium text-teal-800 underline underline-offset-4 dark:text-teal-300")}>Send me a code</button>
+        <label className={tone("block text-sm font-medium text-slate-800 dark:text-slate-200")}>Verification code
+          <input required inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={6} pattern="[0-9]{6}" value={otp} onChange={(e) => setOtp(e.target.value)} className={tone(`${INPUT} tracking-[0.4em]`)} />
         </label>
       </> : <>
-        {mode === "signup" && !recovery && <label className="block text-sm font-medium text-slate-800 dark:text-slate-200">Name
-          <input required autoComplete="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className={INPUT} /></label>}
-        {!recovery && <label className="block text-sm font-medium text-slate-800 dark:text-slate-200">Email
-          <input required type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT} /></label>}
-        {(mode !== "reset" || recovery) && <label className="block text-sm font-medium text-slate-800 dark:text-slate-200">Password
-          <input required type="password" minLength={mode === "signin" && !recovery ? 1 : 12} maxLength={128} autoComplete={mode === "signin" && !recovery ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} className={INPUT} />
-          {(mode === "signup" || recovery) && <span className="mt-1.5 block text-xs font-normal text-slate-500">At least 12 characters.</span>}
+        {mode === "signup" && !recovery && <label className={tone("block text-sm font-medium text-slate-800 dark:text-slate-200")}>Name
+          <input required autoComplete="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className={tone(INPUT)} /></label>}
+        {!recovery && <label className={tone("block text-sm font-medium text-slate-800 dark:text-slate-200")}>Email
+          <input required type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className={tone(INPUT)} /></label>}
+        {(mode !== "reset" || recovery) && <label className={tone("block text-sm font-medium text-slate-800 dark:text-slate-200")}>Password
+          <input required type="password" minLength={mode === "signin" && !recovery ? 1 : 12} maxLength={128} autoComplete={mode === "signin" && !recovery ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} className={tone(INPUT)} />
+          {(mode === "signup" || recovery) && <span className={tone("mt-1.5 block text-xs font-normal text-slate-500")}>At least 12 characters.</span>}
         </label>}
       </>}
-      {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300">{error}</p>}
-      {notice && <p role="status" className="rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{notice}</p>}
-      <button disabled={busy} className="w-full rounded-xl bg-teal-800 px-4 py-3 font-semibold text-white transition hover:bg-teal-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-700/30 disabled:opacity-50">
+      {error && <p role="alert" className={tone("rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300")}>{error}</p>}
+      {notice && <p role="status" className={tone("rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-800 dark:bg-teal-950/50 dark:text-teal-200")}>{notice}</p>}
+      <button disabled={busy} className={tone("w-full rounded-xl bg-teal-800 px-4 py-3 font-semibold text-white transition hover:bg-teal-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-700/30 disabled:opacity-50")}>
         {busy ? "Please wait…" : verify ? "Verify email" : recovery ? "Update password" : mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in"}
       </button>
     </form>
-    {verify ? <button onClick={onSignOut} className="mt-5 text-sm text-slate-600 underline underline-offset-4 dark:text-slate-400">Use a different account</button>
-      : !recovery && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
-        <p className="text-slate-600 dark:text-slate-400">{mode === "signup" ? "Already have an account?" : mode === "reset" ? "Remembered it?" : "New here?"}{" "}
-          <button type="button" onClick={() => switchMode(mode === "signin" ? "signup" : "signin")} className="font-medium text-teal-800 underline underline-offset-4 dark:text-teal-300">{mode === "signin" ? "Create an account" : "Sign in"}</button>
+    {verify ? <button onClick={onSignOut} className={tone("mt-5 text-sm text-slate-600 underline underline-offset-4 dark:text-slate-400")}>Use a different account</button>
+      : !recovery && <div className={tone("mt-5 flex flex-wrap items-center justify-between gap-3 text-sm")}>
+        <p className={tone("text-slate-600 dark:text-slate-400")}>{mode === "signup" ? "Already have an account?" : mode === "reset" ? "Remembered it?" : "New here?"}{" "}
+          <button type="button" onClick={() => switchMode(mode === "signin" ? "signup" : "signin")} className={tone("font-medium text-teal-800 underline underline-offset-4 dark:text-teal-300")}>{mode === "signin" ? "Create an account" : "Sign in"}</button>
         </p>
-        {mode === "signin" && <button type="button" onClick={() => switchMode("reset")} className="text-slate-500 underline underline-offset-4">Forgot password?</button>}
+        {mode === "signin" && <button type="button" onClick={() => switchMode("reset")} className={tone("text-slate-500 underline underline-offset-4")}>Forgot password?</button>}
       </div>}
   </div>;
 }

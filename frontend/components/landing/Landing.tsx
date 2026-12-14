@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { X } from "lucide-react";
 import { AuthForm, type AuthMode } from "@/components/AuthForm";
 import { HeroDemo } from "./HeroDemo";
 import { Estimator, estimate } from "./Estimator";
+
+// Loaded on demand: the app takes over in place once someone signs in.
+const AuthGate = dynamic(() => import("@/components/AuthGate").then((m) => m.AuthGate));
 
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
@@ -59,7 +62,7 @@ const FAQ = [
 export function Landing({ notice }: { notice?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<AuthMode | null>(notice ? "signin" : null);
-  const router = useRouter();
+  const [signedIn, setSignedIn] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const example = estimate("mid-range", 2, 0);
 
@@ -71,10 +74,20 @@ export function Landing({ notice }: { notice?: string }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   useEffect(() => { if (notice) dialog.current?.showModal(); }, [notice]);
+  // The product page is designed light only: lift the app's dark theme while it is shown and put it back after.
+  useEffect(() => {
+    if (signedIn) return;
+    const root = document.documentElement;
+    const dark = root.classList.contains("dark");
+    root.classList.remove("dark");
+    return () => { if (dark) root.classList.add("dark"); };
+  }, [signedIn]);
+
+  if (signedIn) return <AuthGate fresh />;
 
   const cta = "inline-flex items-center justify-center rounded-full bg-teal-800 px-6 py-3.5 text-[15px] font-semibold text-white shadow-[0_10px_30px_-10px_rgba(17,94,89,0.8)] transition hover:bg-teal-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-700/30";
 
-  return <div className="min-h-dvh bg-mist font-brand text-ink">
+  return <div className="min-h-dvh bg-mist font-brand text-ink [color-scheme:light]">
     <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2">Skip to content</a>
 
     <header className={`sticky top-0 z-30 transition-colors ${scrolled ? "bg-mist/85 shadow-[0_1px_0_rgba(11,43,48,0.08)] backdrop-blur-md" : ""}`}>
@@ -248,13 +261,13 @@ export function Landing({ notice }: { notice?: string }) {
 
     <dialog ref={dialog} aria-label={mode === "signup" ? "Create your account" : "Sign in"} onClose={() => setMode(null)}
       onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}
-      className="auth-dialog m-auto w-[min(26rem,calc(100%-2rem))] rounded-[28px] bg-white p-0 text-ink shadow-2xl">
+      className="auth-dialog m-auto [color-scheme:light] w-[min(26rem,calc(100%-2rem))] rounded-[28px] bg-white p-0 text-ink shadow-2xl">
       {mode && <div className="relative p-7 sm:p-8">
         <button type="button" onClick={() => dialog.current?.close()} aria-label="Close" className="absolute top-4 right-4 grid size-9 place-items-center rounded-full text-ink/60 hover:bg-mist hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-700/25"><X className="size-5" /></button>
         <div className="mb-6"><Logo /></div>
         {notice && <p role="status" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{notice}</p>}
         {/* A fresh form per mode, so switching from "Start planning" to "Sign in" resets it. */}
-        <AuthForm key={mode} session={null} initialMode={mode} onAuthenticated={() => router.refresh()} />
+        <AuthForm key={mode} session={null} initialMode={mode} forceLight onAuthenticated={() => setSignedIn(true)} />
       </div>}
     </dialog>
   </div>;

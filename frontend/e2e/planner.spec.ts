@@ -152,7 +152,8 @@ test("password sign-in and sign-out clear the authenticated view", async ({ page
   await dialog.getByLabel("Email", { exact: true }).fill("test@example.com");
   await dialog.getByLabel("Password", { exact: true }).fill("test-password-123");
   await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  // The app's code loads on demand after sign-in; the dev server may still be compiling it.
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Describe the trip. Get the whole route." })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("trip-planner:auth"))).toBeNull();

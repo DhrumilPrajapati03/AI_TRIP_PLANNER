@@ -56,8 +56,8 @@ export function HeroDemo() {
   const days = trip?.stops.reduce((sum, stop) => sum + (stop.days ?? 0), 0) ?? 0;
 
   return (
-    <div className="relative h-full overflow-hidden bg-[#050a24]">
-      <TripMap data={trip} theme="dark" visible={ALL} selected={selected} onSelect={setSelected} focusStop={null} drawerOpen={false} showcase />
+    <div className="relative h-full overflow-hidden bg-[#dbe7ff]">
+      <TripMap data={trip} theme="light" visible={ALL} selected={selected} onSelect={setSelected} focusStop={null} drawerOpen={false} showcase />
 
       {/* The question, as it appears in the chat */}
       <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-col items-end gap-2 sm:inset-x-5 sm:top-5">
@@ -66,7 +66,7 @@ export function HeroDemo() {
           <span aria-hidden>{PROMPT.slice(0, typed)}{phase === "typing" && <span className="caret ml-px inline-block h-[1.05em] w-[2px] translate-y-[3px] bg-teal-700" />}</span>
         </p>}
         {(phase === "planning" || phase === "done") && <ul className="rise-in hidden flex-wrap justify-end gap-1.5 sm:flex" aria-label="Trip options">
-          {CHIPS.map((chip) => <li key={chip} className="rounded-full bg-white/12 px-2.5 py-1 text-xs font-medium text-white/90 ring-1 ring-white/20 backdrop-blur">{chip}</li>)}
+          {CHIPS.map((chip) => <li key={chip} className="rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-slate-800 shadow-sm ring-1 ring-slate-900/10 backdrop-blur">{chip}</li>)}
         </ul>}
       </div>
 
@@ -89,7 +89,7 @@ export function HeroDemo() {
       </div>}
 
       {phase === "done" && <button type="button" onClick={play}
-        className="absolute right-3 bottom-10 flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-xs font-medium text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:right-5 sm:bottom-11">
+        className="absolute right-3 bottom-10 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-800 shadow-md ring-1 ring-slate-900/10 backdrop-blur transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 sm:right-5 sm:bottom-11">
         <RotateCcw className="size-3.5" /> Replay
       </button>}
     </div>
