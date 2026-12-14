@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+.venv*
+**/__pycache__
+frontend
+notebook
+tests
+db
+.mypy_cache
+.ruff_cache
+*.egg-info
+output
+
+*.log
