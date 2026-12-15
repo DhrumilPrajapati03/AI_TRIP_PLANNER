@@ -54,7 +54,7 @@ export function MapPanel({ data, title, theme, pending, onClose }: Props) {
 
       {/* Heading and category filters, top left */}
       <div className="pointer-events-none absolute top-4 left-4 flex max-w-[calc(100%-6rem)] flex-col items-start gap-2 sm:max-w-[19rem]">
-        <div className={`rounded-2xl p-3 ${data ? CARD : ""}`}>
+        <div className={`rounded-2xl p-3 ${data ? CARD : "dark:bg-slate-950/60 dark:backdrop-blur-md"}`}>
           <p className="text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">AI trip plan</p>
           {heading ? <>
             <h2 className="mt-1 text-2xl leading-tight font-light text-slate-900 capitalize dark:text-white">{heading}</h2>

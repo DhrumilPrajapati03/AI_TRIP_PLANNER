@@ -10,7 +10,8 @@ import type { Theme } from "@/lib/theme";
 
 setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
-const STYLES = { light: "https://tiles.openfreemap.org/styles/liberty", dark: "https://tiles.openfreemap.org/styles/dark" };
+// The same coloured Earth in both themes; only the space around it follows the theme.
+const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 // Atmosphere glow on the zoomed-out globe, fading out at city zoom.
 const ATMOSPHERE: SkySpecification["atmosphere-blend"] = ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 8, 0];
 const WORLD = { center: [78.9, 20.6] as [number, number], zoom: 1.6 };
@@ -63,8 +64,6 @@ export default function TripMap({ data, theme, visible, selected, onSelect, focu
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibre | null>(null);
   const [ready, setReady] = useState(false);
-  // Bumped on every style load: a theme switch replaces the style, so routes must be re-added.
-  const [styleVersion, setStyleVersion] = useState(0);
   // Rendered only in the browser (next/dynamic with ssr: false), so the check is safe here.
   const [failed] = useState(() => !webglAvailable());
   const [projection, setProjection] = useState<Projection>("globe");
@@ -87,7 +86,7 @@ export default function TripMap({ data, theme, visible, selected, onSelect, focu
   useEffect(() => {
     if (!container.current || failed) return;
     const intro = !reducedMotion();
-    const map = new MapLibre({ container: container.current, style: STYLES[themeRef.current], center: WORLD.center,
+    const map = new MapLibre({ container: container.current, style: STYLE, center: WORLD.center,
       zoom: intro ? 0.9 : WORLD.zoom, attributionControl: { compact: true }, maxPitch: 60,
       cooperativeGestures: showcaseRef.current });
     mapRef.current = map;
@@ -96,7 +95,6 @@ export default function TripMap({ data, theme, visible, selected, onSelect, focu
       map.setSky({ ...SKY[themeRef.current], "atmosphere-blend": ATMOSPHERE });
       addRouteLayers(map);
       setReady(true);
-      setStyleVersion((v) => v + 1);
     });
     // Start the arrival at once: MapLibre's "load" waits for every first tile, and on a slow network it
     // would fire after a route had arrived and fly the camera back out to the world.
@@ -113,12 +111,8 @@ export default function TripMap({ data, theme, visible, selected, onSelect, focu
     return () => { observer.disconnect(); map.remove(); mapRef.current = null; };
   }, [failed]);
 
-  // The theme swaps the base map; the style.load handler restores sky, projection and route layers.
-  const shownTheme = useRef(theme);
   useEffect(() => {
-    if (!ready || shownTheme.current === theme) return;
-    shownTheme.current = theme;
-    mapRef.current?.setStyle(STYLES[theme], { diff: false });
+    if (ready) mapRef.current?.setSky({ ...SKY[theme], "atmosphere-blend": ATMOSPHERE });
   }, [theme, ready]);
 
   useEffect(() => {
@@ -134,7 +128,7 @@ export default function TripMap({ data, theme, visible, selected, onSelect, focu
       type: "Feature", properties: { color: stopColor(i + 1), mode: data!.legs[i]?.mode ?? "direct" },
       geometry: { type: "LineString", coordinates: legPath(data!, i) },
     })) });
-  }, [data, ready, styleVersion]);
+  }, [data, ready]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -283,7 +277,7 @@ export default function TripMap({ data, theme, visible, selected, onSelect, focu
 
       {!showcase && <>
       {/* Cursor coordinates, bottom left */}
-      <div className="pointer-events-none absolute bottom-4 left-4 hidden font-mono text-[11px] leading-relaxed text-slate-500 xl:block dark:text-slate-400" aria-hidden>
+      <div className="pointer-events-none absolute bottom-4 left-4 hidden rounded-lg font-mono text-[11px] leading-relaxed text-slate-500 xl:block dark:bg-slate-950/75 dark:px-2 dark:py-1 dark:text-slate-300" aria-hidden>
         {cursor ? <>X: {cursor.lng.toFixed(6)}<br />Y: {cursor.lat.toFixed(6)}</> : <>X: —<br />Y: —</>}
       </div>
 
