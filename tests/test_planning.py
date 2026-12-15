@@ -1,3 +1,4 @@
+import time
 import unittest
 from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
@@ -92,21 +93,89 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(chosen[-1], {"role": "user", "content": "Make it cheaper"})
 
 
+class QuotaError(Exception):
+    def __init__(self, text, status=429):
+        super().__init__(text)
+        self.status_code = status
+
+
 class AgentBudgetTests(unittest.TestCase):
-    def test_too_many_tool_calls_finishes_without_tools(self):
+    def build(self, lookup, elapsed=0):
         from agent.agentic_workflow import GraphBuilder
         builder = GraphBuilder.__new__(GraphBuilder)
         builder.system_prompt = HumanMessage(content="system")
-        builder.schema_tokens, builder.token_budget = 1000, 8000
-        greedy = AIMessage(content="", tool_calls=[{"name": "x", "args": {}, "id": str(i)} for i in range(9)])
-        builder.llm_with_tools = MagicMock()
-        builder.llm_with_tools.bind.return_value.invoke.return_value = greedy
-        builder.llm = MagicMock()
+        builder.schema_tokens, builder.token_budget, builder.tokens_left = 750, 8000, 8000.0
+        builder.updated = time.monotonic()
+        builder.started = builder.updated - elapsed
+        builder.llm_with_tools, builder.llm_with_route, builder.llm = MagicMock(), MagicMock(), MagicMock()
+        # One shared queue of replies, whichever tools are offered.
+        replies = iter(lookup)
+
+        def reply(_):
+            item = next(replies)
+            if isinstance(item, Exception):
+                raise item
+            return item
+        for llm in (builder.llm_with_tools, builder.llm_with_route):
+            llm.bind.return_value.invoke.side_effect = reply
         builder.llm.bind.return_value.invoke.return_value = AIMessage(content="Final plan")
-        result = builder.agent_function({"messages": [HumanMessage(content="Plan Goa")]})
-        self.assertEqual(result["messages"][0].content, "Final plan")
-        reply_tokens = builder.llm.bind.call_args.kwargs["max_tokens"]
-        self.assertTrue(1200 <= reply_tokens <= 6000)
+        return builder
+
+    def ask(self, builder, *history):
+        return builder.agent_function({"messages": [*history, HumanMessage(content="Add one more day")]})["messages"][0]
+
+    call = AIMessage(content="", tool_calls=[{"name": "plan_trip_route", "args": {}, "id": "1"}])
+    plan = AIMessage(content="P" * 14000)
+
+    def test_too_many_tool_calls_finishes_without_tools(self):
+        greedy = AIMessage(content="", tool_calls=[{"name": "x", "args": {}, "id": str(i)} for i in range(9)])
+        self.assertEqual(self.ask(self.build([greedy])).content, "Final plan")
+
+    def test_a_complete_answer_is_not_written_twice(self):
+        builder = self.build([AIMessage(content="Edited plan", response_metadata={"finish_reason": "length"})])
+        self.assertEqual(self.ask(builder).content, "Edited plan")
+        builder.llm.bind.assert_not_called()
+
+    def test_a_long_plan_still_gets_one_lookup_and_fits_the_quota(self):
+        builder = self.build([self.call])
+        self.assertTrue(self.ask(builder, self.plan).tool_calls)
+        builder.llm_with_tools.bind.assert_not_called()  # only the route is offered
+        sent = builder.llm_with_route.bind.return_value.invoke.call_args.args[0]
+        self.assertLessEqual(builder._estimate(sent, True) + 3400, 8000)
+        cap = builder.llm_with_route.bind.call_args.kwargs["max_tokens"]
+        self.assertLessEqual(builder._estimate(sent, True) + cap, 8000)
+        self.assertTrue(sent[1].content.endswith("[Earlier plan shortened]"))
+
+    def test_late_in_the_request_it_writes_instead_of_looking_up(self):
+        builder = self.build([self.call], elapsed=60)
+        self.assertEqual(self.ask(builder, self.plan).content, "Final plan")
+        builder.llm_with_tools.bind.assert_not_called()
+        builder.llm_with_route.bind.assert_not_called()
+
+    def test_used_up_quota_skips_the_lookup_when_the_wait_is_too_long(self):
+        builder = self.build([QuotaError("TPM: please try again in 50s")])
+        with patch("agent.agentic_workflow.time.sleep") as sleep:
+            self.assertEqual(self.ask(builder, self.plan).content, "Final plan")
+        sleep.assert_not_called()
+
+    def test_a_short_quota_wait_is_worth_it(self):
+        builder = self.build([QuotaError("TPM: please try again in 4.2s"), self.call])
+        with patch("agent.agentic_workflow.time.sleep") as sleep:
+            self.assertTrue(self.ask(builder).tool_calls)
+        sleep.assert_called_once_with(5)
+
+    def test_a_refused_write_up_is_trimmed_and_retried(self):
+        builder = self.build([], elapsed=90)
+        write = builder.llm.bind.return_value.invoke
+        write.side_effect = [QuotaError("Request too large", 413), AIMessage(content="Final plan")]
+        self.assertEqual(self.ask(builder, self.plan).content, "Final plan")
+        first, second = (len(c.args[0][1].content) for c in write.call_args_list)
+        self.assertLess(second, first)
+
+    def test_too_large_falls_back_and_the_daily_limit_is_reported(self):
+        self.assertEqual(self.ask(self.build([QuotaError("Request too large", 413)])).content, "Final plan")
+        with self.assertRaises(QuotaError):
+            self.ask(self.build([QuotaError("tokens per day (TPD): try again in 12m10s")]))
 
 
 if __name__ == "__main__":

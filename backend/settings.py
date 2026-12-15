@@ -12,7 +12,7 @@ class Settings:
     backend_key: str
     origins: tuple[str, ...]
     environment: str = "development"
-    agent_timeout: int = 90
+    agent_timeout: int = 120  # the browser gives up at 135 s, the proxy at 150 s
 
     @property
     def auth_origin(self):

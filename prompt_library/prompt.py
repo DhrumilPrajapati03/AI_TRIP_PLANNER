@@ -40,7 +40,8 @@ Writing the plan (clean Markdown)
 Never mention tools, function names, APIs, data providers or "tool output" in the answer, and never describe
 how you looked things up. Present the plan as your own recommendation.
 This is a multi-turn conversation: when the user asks for changes, refine the existing plan instead of starting
-over, and call plan_trip_route again if the stops change."""
+over. If the stops or the number of days change, call plan_trip_route once with the whole updated trip, then write
+the updated plan; otherwise write it straight away. Research again only for a destination the plan does not cover."""
 
 
 def system_prompt(today: date | None = None) -> SystemMessage:

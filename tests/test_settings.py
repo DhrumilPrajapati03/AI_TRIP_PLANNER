@@ -23,7 +23,7 @@ class SettingsTests(unittest.TestCase):
     def test_production_settings(self):
         settings = self.load(self.configured())
         self.assertEqual(settings.origins, ("https://trips.example.com",))
-        self.assertEqual(settings.agent_timeout, 90)
+        self.assertEqual(settings.agent_timeout, 120)
 
     def test_missing_settings_fail_closed_without_secret_values(self):
         values = self.configured()
