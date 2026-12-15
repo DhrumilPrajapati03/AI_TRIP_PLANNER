@@ -1,6 +1,6 @@
-# Wayfold (AI Trip Planner)
+# Rahvello (AI Trip Planner)
 
-The product is called **Wayfold**: the whole trip folded into one message. The repository, Neon project and services keep the name AI Trip Planner.
+The product is called **Rahvello**, from "rah", Hindi for road. The repository, Neon project and services keep the name AI Trip Planner.
 
 An authenticated AI travel planner with a Next.js frontend, FastAPI backend, LangGraph tools and Neon Managed Auth/Postgres. Geoapify supplies nearby places, with Tavily fallback; weather and currency APIs support live travel research.
 

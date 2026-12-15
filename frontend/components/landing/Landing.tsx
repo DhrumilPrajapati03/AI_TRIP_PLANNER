@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { CloudSun, ListChecks, Menu, Mountain, Sparkles, X } from "lucide-react";
 import { AuthForm, type AuthMode } from "@/components/AuthForm";
 import { saveDraft } from "@/lib/preferences";
-import { BRAND, WayfoldLogo } from "@/components/brand/Wayfold";
+import { BRAND, BrandLogo } from "@/components/brand/Logo";
 import { HeroDemo } from "./HeroDemo";
 import { HeroVideo, SLIDES } from "./HeroVideo";
 import { Personalize } from "./Personalize";
@@ -26,7 +26,7 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-4 focus-visible:rin
 const NAV = [["How it works", "#how"], ["Your style", "#personal"], ["Trip ideas", "#ideas"], ["Questions", "#faq"]] as const;
 
 function Logo({ collapse = false, light = false }: { collapse?: boolean; light?: boolean }) {
-  return <WayfoldLogo collapse={collapse} className={light ? "text-white" : "text-ink"} />;
+  return <BrandLogo collapse={collapse} className={light ? "text-white" : "text-ink"} />;
 }
 
 const AHEAD = [

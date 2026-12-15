@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { MessageSquare, Plus, Trash2 } from "lucide-react";
-import { WayfoldLogo } from "@/components/brand/Wayfold";
+import { BrandLogo } from "@/components/brand/Logo";
 import { checkHealth } from "@/lib/api";
 import type { Conversation } from "@/lib/api";
 
@@ -44,7 +44,7 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete }: 
   return (
     <div className="flex h-full flex-col bg-slate-100 dark:bg-slate-900">
       <div className="flex items-center gap-2 px-4 pt-4 pb-3">
-        <WayfoldLogo className="text-base text-slate-900 dark:text-slate-100" />
+        <BrandLogo className="text-base text-slate-900 dark:text-slate-100" />
       </div>
 
       <div className="px-3">

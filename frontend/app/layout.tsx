@@ -7,10 +7,10 @@ import "./globals.css";
 const brand = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Wayfold: the whole trip from one message",
+  title: "Rahvello: the whole trip from one message",
   description: "Describe a trip in your own words and get a day-by-day plan with the full route on a map, stays at your budget, drive times and an estimated total.",
   openGraph: {
-    title: "Wayfold",
+    title: "Rahvello",
     description: "Describe the trip. Get the route, the stays and the costs.",
     type: "website",
   },
