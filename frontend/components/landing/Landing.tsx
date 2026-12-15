@@ -5,7 +5,9 @@ import dynamic from "next/dynamic";
 import { CloudSun, ListChecks, Menu, Mountain, Sparkles, X } from "lucide-react";
 import { AuthForm, type AuthMode } from "@/components/AuthForm";
 import { saveDraft } from "@/lib/preferences";
+import { BRAND, WayfoldLogo } from "@/components/brand/Wayfold";
 import { HeroDemo } from "./HeroDemo";
+import { HeroVideo, SLIDES } from "./HeroVideo";
 import { Personalize } from "./Personalize";
 import { WorkStory } from "./WorkStory";
 import { IDEAS } from "./sample";
@@ -18,20 +20,13 @@ const PANEL_WRAP = "mx-auto w-full max-w-[90rem] px-2.5 sm:px-4 lg:px-6";
 const PANEL = "rounded-[1.75rem] px-6 py-16 sm:rounded-[var(--radius-section)] sm:px-12 sm:py-24 lg:px-16 lg:py-28";
 const H2 = "text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.98] font-medium tracking-[-0.035em] text-balance";
 const PRIMARY = "inline-flex items-center justify-center rounded-full bg-ink px-6 py-3.5 text-[15px] font-medium text-white transition hover:bg-black focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ink/25";
+const NAV_FOCUS = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-current/30";
 const FOCUS = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ink/20";
 
 const NAV = [["How it works", "#how"], ["Your style", "#personal"], ["Trip ideas", "#ideas"], ["Questions", "#faq"]] as const;
 
-/** Three stops joined by a road: the product in one glyph. */
-function Logo({ collapse = false }: { collapse?: boolean }) {
-  return <span className="flex items-center gap-2.5 text-lg font-semibold tracking-tight whitespace-nowrap text-ink">
-    <svg viewBox="0 0 32 32" className="size-8" aria-hidden>
-      <rect width="32" height="32" rx="10" fill="#172a3a" />
-      <path d="M8 22c3-8 6 0 9-6s5-7 7-7" fill="none" stroke="#b8c78a" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="8" cy="22" r="2.6" fill="#3b82f6" /><circle cx="16.5" cy="15.5" r="2.6" fill="#22c55e" /><circle cx="24" cy="9" r="2.6" fill="#f5b83d" />
-    </svg>
-    <span className={collapse ? "hidden min-[440px]:inline" : ""}>Trip Planner</span>
-  </span>;
+function Logo({ collapse = false, light = false }: { collapse?: boolean; light?: boolean }) {
+  return <WayfoldLogo collapse={collapse} className={light ? "text-white" : "text-ink"} />;
 }
 
 const AHEAD = [
@@ -105,7 +100,8 @@ export function Landing({ notice }: { notice?: string }) {
   const planIdea = (prompt: string) => { saveDraft(prompt); open("signup"); };
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
+    // The nav floats over the hero footage and turns solid once the page scrolls past it.
+    const onScroll = () => setScrolled(window.scrollY > (document.getElementById("top")?.offsetHeight ?? 0) - 72);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -125,21 +121,16 @@ export function Landing({ notice }: { notice?: string }) {
   return <div className="min-h-dvh bg-page font-brand text-ink [color-scheme:light]">
     <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2">Skip to content</a>
 
-    <p className="bg-navy px-5 py-2.5 text-center text-sm text-white/85">
-      New: set your dates, travellers, budget and pace before you ask.{" "}
-      <a href="#personal" className="font-medium whitespace-nowrap text-white underline decoration-white/40 underline-offset-4 hover:decoration-white">Try the options</a>
-    </p>
-
-    <header className={`sticky top-0 z-30 transition-[background-color,box-shadow] ${scrolled ? "bg-page/90 shadow-[0_1px_0_rgba(20,20,20,0.08)] backdrop-blur-md" : ""}`}>
+    <header className={`fixed inset-x-0 top-0 z-30 transition-[background-color,box-shadow,color] duration-300 ${scrolled ? "bg-page/90 text-ink shadow-[0_1px_0_rgba(20,20,20,0.08)] backdrop-blur-md" : "text-white"}`}>
       <nav className={`${WRAP} flex items-center justify-between gap-3 py-3.5 sm:py-4`} aria-label="Main">
-        <a href="#top" aria-label="Trip Planner home" className={`rounded-lg ${FOCUS}`}><Logo collapse /></a>
+        <a href="#top" aria-label={`${BRAND} home`} className={`rounded-lg ${NAV_FOCUS}`}><Logo collapse light={!scrolled} /></a>
         <ul className="hidden items-center gap-1 lg:flex">
-          {NAV.map(([label, href]) => <li key={href}><a href={href} className={`rounded-full px-3.5 py-2 text-[15px] text-ink/75 transition hover:text-ink ${FOCUS}`}>{label}</a></li>)}
+          {NAV.map(([label, href]) => <li key={href}><a href={href} className={`rounded-full px-3.5 py-2 text-[15px] opacity-80 transition hover:opacity-100 ${NAV_FOCUS}`}>{label}</a></li>)}
         </ul>
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <button type="button" onClick={() => open("signin")} className={`hidden rounded-full px-4 py-2 text-[15px] font-medium hover:bg-ink/5 sm:block ${FOCUS}`}>Sign in</button>
-          <button type="button" onClick={() => open("signup")} className={`rounded-full bg-ink px-4 py-2 text-sm font-medium whitespace-nowrap text-white transition hover:bg-black sm:text-[15px] ${FOCUS}`}>Start planning</button>
-          <button type="button" aria-label="Open menu" aria-haspopup="dialog" onClick={() => menu.current?.showModal()} className={`grid size-10 place-items-center rounded-full hover:bg-ink/5 lg:hidden ${FOCUS}`}><Menu className="size-5" /></button>
+          <button type="button" onClick={() => open("signin")} className={`hidden rounded-full px-4 py-2 text-[15px] font-medium hover:bg-current/10 sm:block ${NAV_FOCUS}`}>Sign in</button>
+          <button type="button" onClick={() => open("signup")} className={`rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition sm:text-[15px] ${scrolled ? "bg-ink text-white hover:bg-black" : "bg-white text-ink hover:bg-white/85"} ${NAV_FOCUS}`}>Start planning</button>
+          <button type="button" aria-label="Open menu" aria-haspopup="dialog" onClick={() => menu.current?.showModal()} className={`grid size-10 place-items-center rounded-full hover:bg-current/10 lg:hidden ${NAV_FOCUS}`}><Menu className="size-5" /></button>
         </div>
       </nav>
     </header>
@@ -159,25 +150,33 @@ export function Landing({ notice }: { notice?: string }) {
     </dialog>
 
     <main id="main">
-      {/* Promise */}
-      <section id="top" className={`${WRAP} pt-10 sm:pt-16 lg:pt-20`} aria-labelledby="hero-heading">
-        <h1 id="hero-heading" className="max-w-[15ch] text-[clamp(3.1rem,9vw,8rem)] leading-[0.92] font-medium tracking-[-0.05em] text-balance">
-          Your whole trip, from one message.
-        </h1>
-        <div className="mt-8 flex flex-col gap-7 sm:mt-10 lg:flex-row lg:items-end lg:justify-between">
-          <p className="max-w-[44ch] text-lg leading-relaxed text-muted sm:text-xl">
-            Tell it where you want to go. It plans the route, the stays and every day, shows the whole trip on a map and prices it for your budget.
-          </p>
-          <div className="flex flex-col items-start gap-3 lg:items-end">
-            <button type="button" onClick={() => open("signup")} className={`${PRIMARY} px-8 py-4 text-base`}>Plan your first trip</button>
-            <p className="text-sm text-muted">Free account. No card needed.</p>
+      {/* Promise, over footage of the places the sample trips go to */}
+      <section id="top" aria-labelledby="hero-heading">
+        <HeroVideo onPlan={planIdea}>
+          <h1 id="hero-heading" className="max-w-[15ch] text-[clamp(3.1rem,9vw,8rem)] leading-[0.92] font-medium tracking-[-0.05em] text-balance [text-shadow:0_2px_30px_rgba(0,0,0,0.25)]">
+            Your whole trip, from one message.
+          </h1>
+          <div className="mt-8 flex flex-col gap-7 sm:mt-10 lg:flex-row lg:items-end lg:justify-between">
+            <p className="max-w-[44ch] text-lg leading-relaxed text-white/90 sm:text-xl">
+              Tell it where you want to go. It plans the route, the stays and every day, shows the whole trip on a map and prices it for your budget.
+            </p>
+            <div className="flex flex-col items-start gap-3 lg:items-end">
+              <button type="button" onClick={() => open("signup")} className="inline-flex items-center justify-center rounded-full bg-white px-8 py-4 text-base font-medium text-ink transition hover:bg-white/90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/60">Plan your first trip</button>
+              <p className="text-sm text-white/80">Free account. No card needed.</p>
+            </div>
           </div>
+        </HeroVideo>
+      </section>
+
+      {/* The product itself */}
+      <section className={`${WRAP} pt-24 sm:pt-32`} aria-labelledby="demo-heading">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <h2 id="demo-heading" className={`${H2} max-w-[16ch]`}>One message in, a whole trip out.</h2>
+          <p className="max-w-[42ch] text-lg leading-relaxed text-muted">A real plan for Kerala, drawn as it comes together: the route, the drive times, where to stay and what it costs.</p>
         </div>
       </section>
-      <div className={`${PANEL_WRAP} mt-10 sm:mt-14`}>
-        <div className="relative h-[480px] overflow-hidden rounded-[1.75rem] sm:h-[600px] sm:rounded-[var(--radius-section)] lg:h-[min(78vh,720px)]">
-          <HeroDemo />
-        </div>
+      <div className="relative mt-10 h-[520px] overflow-hidden sm:mt-14 sm:h-[640px] lg:h-[min(85vh,820px)]">
+        <HeroDemo />
       </div>
 
       {/* Personal relevance */}
@@ -316,11 +315,12 @@ export function Landing({ notice }: { notice?: string }) {
           </ul>
         </div>
         <div>
-          <h2 className="font-medium">Map data</h2>
-          <p className="mt-3 text-muted">© <a className="underline underline-offset-4 hover:text-ink" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, served by <a className="underline underline-offset-4 hover:text-ink" href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>.</p>
+          <h2 className="font-medium">Credits</h2>
+          <p className="mt-3 text-muted">Map data © <a className="underline underline-offset-4 hover:text-ink" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, served by <a className="underline underline-offset-4 hover:text-ink" href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>.</p>
+          <p className="mt-3 text-muted">Footage by {SLIDES.map((s, i) => <span key={s.key}>{i > 0 && (i === SLIDES.length - 1 ? " and " : ", ")}<a className="underline underline-offset-4 hover:text-ink" href={s.source} target="_blank" rel="noreferrer">{s.credit}</a></span>)} on Pexels.</p>
         </div>
       </div>
-      <p className="mt-14 border-t border-ink/10 pt-6 text-sm text-muted">© {new Date().getFullYear()} Trip Planner. Plans are AI-generated estimates; check details before you book.</p>
+      <p className="mt-14 border-t border-ink/10 pt-6 text-sm text-muted">© {new Date().getFullYear()} {BRAND}. Plans are AI-generated estimates; check details before you book.</p>
     </footer>
 
     <dialog ref={dialog} aria-label={mode === "signup" ? "Create your account" : "Sign in"} onClose={() => setMode(null)}

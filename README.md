@@ -1,4 +1,6 @@
-# AI Trip Planner
+# Wayfold (AI Trip Planner)
+
+The product is called **Wayfold**: the whole trip folded into one message. The repository, Neon project and services keep the name AI Trip Planner.
 
 An authenticated AI travel planner with a Next.js frontend, FastAPI backend, LangGraph tools and Neon Managed Auth/Postgres. Geoapify supplies nearby places, with Tavily fallback; weather and currency APIs support live travel research.
 
@@ -31,7 +33,7 @@ Backend startup fails closed when required Auth/database/provider configuration 
 
 ## Authentication and conversations
 
-Visitors without a session see the product page at `/`, with a live demo of a planned Kerala route (`frontend/public/demo/kerala-trip.json`). Its sign-in and signup buttons open the account form in a dialog. Users sign up with email/password, verify their email with a code, and sign in. Signup, password recovery, session refresh and logout use Neon Managed Auth. The API validates the access token against Neon's cached Ed25519 JWKS before each protected operation.
+Visitors without a session see the product page at `/`. It opens on full-screen looping footage of the four sample destinations (`frontend/public/hero/`, free-licence Pexels clips cut to 8 s at 720p, with still frames for reduced motion), followed by a live demo of a planned Kerala route (`frontend/public/demo/kerala-trip.json`). Its sign-in and signup buttons open the account form in a dialog. Users sign up with email/password, verify their email with a code, and sign in. Signup, password recovery, session refresh and logout use Neon Managed Auth. The API validates the access token against Neon's cached Ed25519 JWKS before each protected operation.
 
 Conversations and completed messages live in Postgres with owner-based row-level security. The browser uses same-origin HTTP-only auth cookies. JWTs are obtained in memory for the separate FastAPI service. Browser history is never accepted as authoritative input, and chat content is not persisted in localStorage. Deleting a trip deletes its database history.
 

@@ -40,6 +40,13 @@ test("signed-out visitors get the product page, and its choices carry into the p
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Your whole trip, from one message." })).toBeVisible();
 
+  // The hero footage can be paused and stepped through by place.
+  await page.getByRole("button", { name: "Pause background video" }).click();
+  await expect(page.getByRole("button", { name: "Play background video" })).toBeVisible();
+  await page.getByRole("button", { name: "Show Manali, Himachal Pradesh" }).click();
+  await expect(page.getByRole("button", { name: "Show Manali, Himachal Pradesh" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Plan 5 days here" })).toBeVisible();
+
   // Personal choices change the example plan and are saved as trip options.
   const personal = page.locator("#personal");
   const before = await personal.getByText(/₹.* to ₹/).first().textContent();

@@ -23,6 +23,7 @@ export function HeroDemo() {
   const [selected, setSelected] = useState<number | null>(null);
   const timers = useRef<number[]>([]);
   const demo = useRef<TripMapData | null>(null);
+  const root = useRef<HTMLDivElement>(null);
 
   const play = useCallback(() => {
     timers.current.forEach(clearTimeout);
@@ -40,15 +41,19 @@ export function HeroDemo() {
     later(() => { setPhase("done"); setTrip(plan); }, typedAt + 1900);
   }, []);
 
+  // The demo sits below the video hero: start it when it comes into view, so the typing is seen.
   useEffect(() => {
     let cancelled = false;
-    fetch("/demo/kerala-trip.json").then((r) => r.json()).then((raw) => {
-      if (cancelled) return;
-      demo.current = parseTripMap(raw);
-      play();
-    }).catch(() => {});
+    const load = fetch("/demo/kerala-trip.json").then((r) => r.json()).then((raw) => { demo.current = parseTripMap(raw); });
+    load.catch(() => {}); // a failed fetch just leaves the empty globe
+    const watcher = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      watcher.disconnect();
+      load.then(() => { if (!cancelled) play(); }).catch(() => {});
+    }, { threshold: 0.35 });
+    if (root.current) watcher.observe(root.current);
     const pending = timers.current;
-    return () => { cancelled = true; pending.forEach(clearTimeout); };
+    return () => { cancelled = true; watcher.disconnect(); pending.forEach(clearTimeout); };
   }, [play]);
 
   const km = trip?.legs.reduce((sum, leg) => sum + (leg.km ?? 0), 0) ?? 0;
@@ -56,7 +61,7 @@ export function HeroDemo() {
   const days = trip?.stops.reduce((sum, stop) => sum + (stop.days ?? 0), 0) ?? 0;
 
   return (
-    <div className="relative h-full overflow-hidden bg-[#dbe7ff]">
+    <div ref={root} className="relative h-full overflow-hidden bg-[#dbe7ff]">
       <TripMap data={trip} theme="light" visible={ALL} selected={selected} onSelect={setSelected} focusStop={null} drawerOpen={false} showcase />
 
       {/* The question, as it appears in the chat */}
