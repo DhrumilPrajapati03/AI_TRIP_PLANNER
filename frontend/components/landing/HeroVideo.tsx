@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pause, Play } from "lucide-react";
 import { IDEAS } from "./sample";
 
 /** Footage from Pexels (free licence), cut to 8 s at 720p. Credits are in the footer. */
@@ -17,12 +16,11 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-4 focus-visible:rin
 
 /**
  * Full-bleed looping footage of the places the sample trips go to, crossfading from one to the next.
- * Only the current and next clip load. It pauses off screen, in a background tab and on request,
+ * Only the current and next clip load. It pauses off screen and in a background tab,
  * and shows still frames when the visitor prefers reduced motion.
  */
 export function HeroVideo({ children, onPlan }: { children: ReactNode; onPlan: (prompt: string) => void }) {
   const [active, setActive] = useState(0);
-  const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(false);
   const [onScreen, setOnScreen] = useState(true);
   const [tabVisible, setTabVisible] = useState(true);
@@ -41,7 +39,7 @@ export function HeroVideo({ children, onPlan }: { children: ReactNode; onPlan: (
     return () => { query.removeEventListener("change", sync); document.removeEventListener("visibilitychange", onVisibility); watcher.disconnect(); };
   }, []);
 
-  const running = !still && !paused && onScreen && tabVisible;
+  const running = !still && onScreen && tabVisible;
 
   // Play the current clip from the start; let the outgoing one finish its fade before stopping it.
   useEffect(() => {
@@ -87,20 +85,6 @@ export function HeroVideo({ children, onPlan }: { children: ReactNode; onPlan: (
             Plan {slide.idea.days} here
           </button>
         </p>
-        <div className="flex items-center gap-1 rounded-full bg-black/30 p-1 backdrop-blur-md">
-          <ul className="flex items-center" aria-label="Places">
-            {SLIDES.map((item, i) => <li key={item.key}>
-              <button type="button" onClick={() => setActive(i)} aria-label={`Show ${item.place}`} aria-current={i === active ? "true" : undefined}
-                className={`grid size-8 place-items-center rounded-full ${FOCUS}`}>
-                <span className={`block h-1.5 rounded-full transition-all ${i === active ? "w-5 bg-white" : "w-1.5 bg-white/50"}`} />
-              </button>
-            </li>)}
-          </ul>
-          {!still && <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play background video" : "Pause background video"}
-            className={`grid size-8 place-items-center rounded-full hover:bg-white/15 ${FOCUS}`}>
-            {paused ? <Play className="size-4 fill-current" /> : <Pause className="size-4 fill-current" />}
-          </button>}
-        </div>
       </div>
     </div>
   </div>;
