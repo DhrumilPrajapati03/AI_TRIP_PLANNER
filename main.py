@@ -16,6 +16,8 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.attachments import Attachments, Kind, LinkRequest, read_body
+from backend.places import PlaceDetails, PlaceDetailsRequest
 from backend.preferences import TripPreferences, describe
 from backend.runner import AgentRateLimited, bounded_history, run_agent
 from backend.settings import Settings
@@ -47,12 +49,12 @@ class QueryResponse(BaseModel):
 
 
 class BodyLimitMiddleware:
-    """Limit chunked bodies as well as Content-Length bodies."""
+    """Limit chunked bodies as well as Content-Length bodies. Uploads are limited as they are read, after sign-in."""
     def __init__(self, app, limit=16384):
         self.app, self.limit = app, limit
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http":
+        if scope["type"] != "http" or scope["path"] == "/attachments/file":
             return await self.app(scope, receive, send)
         chunks, total = [], 0
         while True:
@@ -105,6 +107,8 @@ def create_app(settings: Settings | None = None):
         async with httpx.AsyncClient(timeout=10, limits=httpx.Limits(max_connections=20)) as client:
             app.state.http = client
             app.state.verifier = TokenVerifier(client, app.state.settings)
+            app.state.attachments = Attachments(client)
+            app.state.places = PlaceDetails(client, app.state.settings.wikimedia_contact)
             async with AsyncConnectionPool(app.state.settings.database_url, min_size=0, max_size=5,
                 timeout=10, kwargs={"connect_timeout": 10, "prepare_threshold": None}, open=False) as pool:
                 app.state.pool = pool
@@ -181,6 +185,21 @@ def create_app(settings: Settings | None = None):
     @application.get("/conversations/{conversation_id}/pending")
     async def pending(conversation_id: UUID, store: Store = Depends(authenticated_store)):
         return await store.pending(conversation_id)
+
+    @application.post("/attachments/file")
+    async def attach_file(request: Request, kind: Kind = "file", store: Store = Depends(authenticated_store)):
+        request.app.state.attachments.allow(store.user_id)
+        return await request.app.state.attachments.file(await read_body(request), kind)
+
+    @application.post("/attachments/link")
+    async def attach_link(body: LinkRequest, request: Request, store: Store = Depends(authenticated_store)):
+        request.app.state.attachments.allow(store.user_id)
+        return await request.app.state.attachments.link(body.url)
+
+    @application.post("/places")
+    async def places(body: PlaceDetailsRequest, request: Request, store: Store = Depends(authenticated_store)):
+        details: PlaceDetails = request.app.state.places
+        return {"enabled": details.enabled, "places": await details.find(body.places)}
 
     @application.post("/query", response_model=QueryResponse)
     async def query(body: QueryRequest, request: Request, store: Store = Depends(authenticated_store)):

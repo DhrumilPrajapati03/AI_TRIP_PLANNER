@@ -10,6 +10,11 @@ INTEREST_LABELS = {"culture": "culture and heritage", "food": "food", "nature": 
                    "adventure": "adventure", "nightlife": "nightlife", "shopping": "shopping", "wellness": "wellness and spa",
                    "family": "family and kid-friendly"}
 
+Company = Literal["solo", "couple", "family", "friends"]
+Splurge = Literal["stays", "food", "experiences", "transport"]
+Diet = Literal["vegetarian", "vegan", "jain", "halal", "kosher", "gluten-free", "dairy-free", "nut-allergy", "seafood-allergy"]
+_LINE = r"^[^\n\r<>{}\[\]]*$"
+
 
 class TripPreferences(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -21,8 +26,13 @@ class TripPreferences(BaseModel):
     budget: Literal["budget", "mid-range", "luxury"] | None = None
     pace: Literal["relaxed", "balanced", "packed"] | None = None
     interests: list[Interest] = Field(default_factory=list, max_length=9)
-    origin: str | None = Field(default=None, max_length=80, pattern=r"^[^\n\r<>{}\[\]]*$")
+    origin: str | None = Field(default=None, max_length=80, pattern=_LINE)
     currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    # From the traveller profile, the same for every trip.
+    company: Company | None = None
+    splurge: list[Splurge] = Field(default_factory=list, max_length=4)
+    diet: list[Diet] = Field(default_factory=list, max_length=9)
+    about: str | None = Field(default=None, max_length=300, pattern=_LINE)
 
     @model_validator(mode="after")
     def _dates(self):
@@ -61,4 +71,13 @@ def describe(preferences: TripPreferences | None) -> str:
         parts.append(f"travelling from {p.origin}")
     if p.currency:
         parts.append(f"show prices in {p.currency}")
+    if p.company:
+        parts.append({"solo": "travelling solo", "couple": "travelling as a couple", "family": "travelling with family",
+                      "friends": "travelling with friends"}[p.company])
+    if p.splurge:
+        parts.append("happy to spend more on " + " and ".join(p.splurge))
+    if p.diet:
+        parts.append("dietary needs for every food suggestion: " + ", ".join(d.replace("-", " ") for d in p.diet))
+    if p.about:
+        parts.append(f"about the traveller: {p.about.rstrip('.')}")
     return "\n\n[Trip preferences set in the app: " + "; ".join(parts) + ". Follow these unless my message says otherwise.]"

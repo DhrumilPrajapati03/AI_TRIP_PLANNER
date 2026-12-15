@@ -1,28 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { AlertTriangle, Check, Copy, Download, Plane, RotateCcw } from "lucide-react";
+import { AlertTriangle, Check, Copy, Download, Paperclip, RotateCcw } from "lucide-react";
+import { BrandMark } from "@/components/brand/Logo";
+import { parseTripMap } from "@/lib/tripMap";
+import { splitAttachments } from "@/lib/attachments";
+import { PlanAnswer, type PlaceActions } from "./PlanAnswer";
 import type { Message } from "@/lib/conversations";
 
 function AgentAvatar() {
-  return (
-    <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950">
-      <Plane className="size-4" />
-    </div>
-  );
+  return <BrandMark className="mt-0.5 size-8 shrink-0 max-sm:hidden" />;
 }
 
 function Markdown({ children }: { children: string }) {
   return (
-    <div className="prose prose-slate max-w-none dark:prose-invert prose-headings:font-semibold prose-table:my-0 prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-a:text-teal-700 dark:prose-a:text-teal-400 prose-th:bg-slate-100 dark:prose-th:bg-slate-800 prose-th:px-3 prose-td:px-3 prose-th:py-2 prose-td:py-2">
+    <div className="prose prose-slate max-w-none text-fg dark:prose-invert prose-headings:font-brand prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-fg prose-strong:text-fg prose-table:my-0 prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-a:text-fg prose-th:bg-tint prose-th:text-on-tint prose-th:px-3 prose-td:px-3 prose-th:py-2 prose-td:py-2">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
           // Itineraries often contain wide cost tables: scroll them instead of the page
           table: (props) => (
-            <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+            <div className="overflow-x-auto rounded-2xl border border-line">
               <table {...props} />
             </div>
           ),
@@ -40,7 +40,7 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-soft transition hover:bg-tint hover:text-on-tint"
     >
       {children}
       {label}
@@ -80,13 +80,19 @@ function PlanActions({ content }: { content: string }) {
   );
 }
 
-export function ChatMessage({ message, onRetry }: { message: Message; onRetry?: () => void }) {
+export function ChatMessage({ message, onRetry, places }: { message: Message; onRetry?: () => void; places: PlaceActions }) {
+  const map = useMemo(() => message.role === "assistant" ? parseTripMap(message.trip_map) : null, [message]);
   if (message.role === "user") {
+    const { text, attached } = splitAttachments(message.content);
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-slate-900 px-4 py-2.5 text-[15px] text-white dark:bg-slate-100 dark:text-slate-900">
-          {message.content}
+      <div className="flex flex-col items-end gap-2">
+        <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-br-lg bg-tint px-5 py-3 text-[15px] text-on-tint">
+          {text}
         </div>
+        {attached.map((a, i) => <details key={i} className="max-w-[85%] rounded-2xl border border-line bg-panel px-4 py-2.5 text-sm">
+          <summary className="cursor-pointer font-medium"><Paperclip className="mr-1.5 inline size-3.5" />{a.title}</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-soft">{a.details.map((d, n) => <li key={n}>{d}</li>)}</ul>
+        </details>)}
       </div>
     );
   }
@@ -119,7 +125,8 @@ export function ChatMessage({ message, onRetry }: { message: Message; onRetry?: 
     <div className="flex gap-3">
       <AgentAvatar />
       <div className="min-w-0 flex-1">
-        <Markdown>{message.content}</Markdown>
+        {map?.places.length ? <PlanAnswer content={message.content} map={map} actions={places} markdown={(text) => <Markdown>{text}</Markdown>} />
+          : <Markdown>{message.content}</Markdown>}
         <PlanActions content={message.content} />
       </div>
     </div>
@@ -137,12 +144,12 @@ export function ThinkingMessage() {
   return (
     <div className="flex gap-3">
       <AgentAvatar />
-      <div className="flex items-center gap-3 py-1.5 text-sm text-slate-500 dark:text-slate-400">
+      <div className="flex items-center gap-3 py-1.5 text-sm text-soft">
         <span className="flex gap-1">
           {[0, 150, 300].map((delay) => (
             <span
               key={delay}
-              className="size-1.5 animate-bounce rounded-full bg-teal-600 dark:bg-teal-400"
+              className="size-1.5 animate-bounce rounded-full bg-gold"
               style={{ animationDelay: `${delay}ms` }}
             />
           ))}

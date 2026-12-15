@@ -51,6 +51,16 @@ Set `GEOAPIFY_API_KEY` for primary place search. The same key calls Geoapify Geo
 
 Geoapify returns nearby points of interest, not popularity rankings, Google reviews, prices, routes or timetables. The agent is instructed to disclose unavailable data and preserve source attribution. Place data: [Geoapify](https://www.geoapify.com/), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
+## Place photos, profile and saved places
+
+Place cards can show a photo and a short description from Wikipedia and Wikimedia Commons, with their credits. Wikimedia requires automated clients to say who runs them, so this is off until `WIKIMEDIA_CONTACT` is set to the app's web address or an email. Only place names and towns are sent.
+
+The travel profile, saved places, own agents and a copy of recent trip maps are kept in the browser, per account. They do not follow a user to another device. Profile answers are sent to the planner with each request.
+
+## Files, links and receipts
+
+The + button in the message box reads a picture, a PDF (first 10 pages, up to 5 MB), a public link or a booking receipt into a few trip facts, which the user can check before sending. Pictures are resized in the browser, which also removes location data. Files are read in memory and never stored; only the extracted lines are saved, as part of the message. Pictures and text go to Groq, and links to Tavily. Videos are not watched: only their text and captions are read. Each user can add 12 in ten minutes per server process.
+
 ## Production and checks
 
 [Production operations](docs/PRODUCTION.md) documents database provisioning, authentication/email settings, shared quotas, HTTPS deployment, backups, retention, monitoring, key rotation and release verification. Dockerfiles, a Caddy gateway, Compose configuration and GitHub Actions checks are included.

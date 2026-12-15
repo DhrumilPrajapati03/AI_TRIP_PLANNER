@@ -4,19 +4,21 @@ import dynamic from "next/dynamic";
 import { Fragment, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, CloudSun, Search, Sparkles, X } from "lucide-react";
 import {
-  CATEGORIES, CATEGORY_META, dayLabels, formatDuration, formatMoney, shortName, stopColor, tripDays, type Category, type TripMap,
+  CATEGORIES, CATEGORY_META, dayLabels, formatDuration, formatMoney, shortName, stopColor, tripDays, tripTitle, type Category, type TripMap,
 } from "@/lib/tripMap";
 import type { Theme } from "@/lib/theme";
 
 // MapLibre needs the browser (WebGL, window), so it is never rendered on the server.
 const TripMapCanvas = dynamic(() => import("./TripMap"), { ssr: false });
 
-type Props = { data: TripMap | null; title: string | null; theme: Theme; pending: boolean; onClose: () => void };
+type Props = { data: TripMap | null; title: string | null; theme: Theme; pending: boolean; onClose: () => void;
+  /** A place picked in the answer; a new key flies there again. */
+  focusPlace?: { index: number; key: number } | null };
 
 // Overlays sit on top of any map style, so they carry their own readable surface.
-const CARD = "bg-white/80 shadow-lg ring-1 ring-slate-900/5 backdrop-blur-md dark:bg-slate-950/75 dark:ring-white/10";
+const CARD = "glass";
 
-export function MapPanel({ data, title, theme, pending, onClose }: Props) {
+export function MapPanel({ data, title, theme, pending, onClose, focusPlace = null }: Props) {
   const [visible, setVisible] = useState<Set<Category>>(() => new Set(CATEGORIES));
   const [selected, setSelected] = useState<number | null>(null);
   const [focusStop, setFocusStop] = useState<{ index: number; key: number } | null>(null);
@@ -26,6 +28,12 @@ export function MapPanel({ data, title, theme, pending, onClose }: Props) {
   if (shown !== data) {
     setShown(data); setSelected(null); setFocusStop(null); setVisible(new Set(CATEGORIES)); setDrawer(false);
   }
+  const [followed, setFollowed] = useState<number | null>(null);
+  if (focusPlace && focusPlace.key !== followed) {
+    setFollowed(focusPlace.key);
+    const place = data?.places[focusPlace.index];
+    if (place) { setSelected(focusPlace.index); setDrawer(false); setVisible((old) => new Set(old).add(place.category)); }
+  }
   const counts = useMemo(() => {
     const result = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
     data?.places.forEach((p) => { result[p.category] += 1; });
@@ -34,9 +42,7 @@ export function MapPanel({ data, title, theme, pending, onClose }: Props) {
   const labels = useMemo(() => dayLabels(data?.stops ?? []), [data]);
   const stops = data?.stops ?? [];
   const first = stops[0]?.name ?? data?.weather?.city ?? null;
-  // "Kerala" for a Kochi → Munnar → Varkala trip; the city itself for a single stop.
-  const regions = stops.map((s) => s.name.split(",")[1]?.trim()).filter(Boolean);
-  const heading = stops.length > 1 && regions.length === stops.length && regions.every((r) => r === regions[0]) ? regions[0] : first ? shortName(first) : null;
+  const heading = data ? tripTitle(data) : null;
   const subtitle = stops.length > 1 ? stops.map((s) => shortName(s.name)).join(" → ") : first?.split(",").slice(1).join(",").trim();
 
   const toggle = (category: Category) => {
@@ -54,7 +60,7 @@ export function MapPanel({ data, title, theme, pending, onClose }: Props) {
 
       {/* Heading and category filters, top left */}
       <div className="pointer-events-none absolute top-4 left-4 flex max-w-[calc(100%-6rem)] flex-col items-start gap-2 sm:max-w-[19rem]">
-        <div className={`rounded-2xl p-3 ${data ? CARD : "dark:bg-slate-950/60 dark:backdrop-blur-md"}`}>
+        <div className={`rounded-2xl p-3 ${data ? CARD : "glass"}`}>
           <p className="text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">AI trip plan</p>
           {heading ? <>
             <h2 className="mt-1 text-2xl leading-tight font-light text-slate-900 capitalize dark:text-white">{heading}</h2>
@@ -65,7 +71,7 @@ export function MapPanel({ data, title, theme, pending, onClose }: Props) {
           </h2>}
         </div>
         {data && data.places.length > 0 && (
-          <div className="pointer-events-auto flex flex-wrap gap-1 rounded-2xl bg-white/80 p-1 shadow-lg backdrop-blur dark:bg-slate-900/80" role="group" aria-label="Show on map">
+          <div className="pointer-events-auto flex flex-wrap gap-1 glass rounded-2xl p-1" role="group" aria-label="Show on map">
             {CATEGORIES.filter((c) => counts[c] > 0).map((c) => (
               <button key={c} type="button" aria-pressed={visible.has(c)} onClick={() => toggle(c)}
                 className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition ${visible.has(c) ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"}`}>
@@ -77,7 +83,7 @@ export function MapPanel({ data, title, theme, pending, onClose }: Props) {
       </div>
 
       <button type="button" onClick={onClose} aria-label="Close map" title="Close map"
-        className="absolute top-4 right-4 flex size-9 items-center justify-center rounded-full bg-white/85 text-slate-700 shadow-lg backdrop-blur transition hover:bg-white dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-800">
+        className="absolute top-4 right-4 flex size-9 items-center justify-center glass rounded-full text-fg transition hover:bg-panel">
         <X className="size-4" />
       </button>
 
@@ -86,7 +92,7 @@ export function MapPanel({ data, title, theme, pending, onClose }: Props) {
 
       {/* Planner progress */}
       {pending && (
-        <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 rounded-full bg-white/90 px-5 py-2.5 text-sm text-slate-700 shadow-xl backdrop-blur dark:bg-slate-900/90 dark:text-slate-200" role="status">
+        <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 glass rounded-full px-5 py-2.5 text-sm text-fg" role="status">
           <span className="relative flex size-3"><span className="absolute inset-0 animate-ping rounded-full bg-teal-400" /><span className="relative size-3 rounded-full bg-teal-500" /></span>
           Planning the route, stays and costs…
         </div>
@@ -135,7 +141,7 @@ function TripStats({ data }: { data: TripMap }) {
   ].filter((s) => s.value);
   if (!stats.length) return null;
   return (
-    <dl className={`pointer-events-none absolute top-16 right-4 hidden w-48 space-y-3 rounded-2xl p-4 lg:block ${CARD}`}>
+    <dl className={`pointer-events-none absolute top-16 right-4 hidden w-48 space-y-3 rounded-2xl p-4 2xl:block ${CARD}`}>
       <p className="text-lg leading-tight font-light text-slate-900 dark:text-white">Trip<br />overview</p>
       {stats.map((s) => (
         <div key={s.label}>

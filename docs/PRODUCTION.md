@@ -99,6 +99,8 @@ uv run python -m unittest discover -s tests -v
 uv run pip-audit --disable-pip --no-deps -r requirements.txt
 ```
 
+Set `WIKIMEDIA_CONTACT` to the public site address to turn on place photos; the browser then loads images from `upload.wikimedia.org`, which the content security policy allows. Deploy the backend before the frontend: the older API rejects the new travel profile fields.
+
 The audit lists four `orjson` advisories that have no fixed release yet. CI ignores exactly those four; the reason is in the workflow file. Keep LangSmith tracing off until they are fixed.
 
 Database integration tests require a fresh disposable container and use managed-Auth schema stubs:

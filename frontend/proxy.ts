@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Keyless vector tiles, sprites and fonts for the trip map. The Geoapify key stays server-side.
 const MAP_TILES = "https://tiles.openfreemap.org";
+// Photos of places in a plan, found by the API on Wikimedia Commons and shown with their credit.
+const PLACE_PHOTOS = "https://upload.wikimedia.org";
 
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
@@ -11,7 +13,7 @@ export function proxy(request: NextRequest) {
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
-    "style-src 'self' 'unsafe-inline'", `img-src 'self' blob: data: ${MAP_TILES}`, "font-src 'self'",
+    "style-src 'self' 'unsafe-inline'", `img-src 'self' blob: data: ${MAP_TILES} ${PLACE_PHOTOS}`, "font-src 'self'",
     `connect-src 'self' ${origins} ${MAP_TILES}${isDev ? " ws://localhost:* ws://127.0.0.1:*" : ""}`,
     // MapLibre's worker is served from public/maplibre (see scripts/copy-maplibre-worker.cjs).
     "worker-src 'self' blob:",

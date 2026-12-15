@@ -24,6 +24,7 @@ dependencies = [
     "langgraph==1.2.15",
     "pyyaml==6.0.3",
     "psycopg[binary,pool]>=3.2,<4",
+    "pypdf>=6,<7",
     "PyJWT[crypto]>=2.10,<3",
 ]
 

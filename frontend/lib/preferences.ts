@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ProfileRequest } from "./profile";
 
 export const BUDGETS = [
   { value: "budget", label: "Budget", note: "Guesthouses, buses, local eateries" },
@@ -59,10 +60,10 @@ export function isDefault(p: TripPreferences) {
 }
 
 /** What the API receives: nothing at all when the user has not touched the options. */
-export function toRequest(p: TripPreferences): TripPreferences | undefined {
-  if (isDefault(p)) return undefined;
+export function toRequest(p: TripPreferences, profile: ProfileRequest = {}): (TripPreferences & ProfileRequest) | undefined {
+  if (isDefault(p) && !Object.keys(profile).length) return undefined;
   const clean = sanitize(p);
-  return Object.fromEntries(Object.entries(clean).filter(([, v]) => v !== undefined)) as TripPreferences;
+  return { ...Object.fromEntries(Object.entries(clean).filter(([, v]) => v !== undefined)) as TripPreferences, ...profile };
 }
 
 /** Merge choices made outside the planner (the product page) into the saved trip options. */

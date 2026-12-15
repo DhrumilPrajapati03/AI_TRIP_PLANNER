@@ -1,11 +1,13 @@
 import { authClient } from "./auth/client";
 import type { TripPreferences } from "./preferences";
+import type { ProfileRequest } from "./profile";
+import { preparePicture, type Attachment } from "./attachments";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 export type Message = { id: string; role: "user" | "assistant"; content: string; error?: boolean; request_id?: string; trip_map?: unknown };
 export type Conversation = { id: string; title: string; created_at?: string; updated_at: string };
 export type PendingRequest = { id: string; question: string; status: "running" | "failed"; lease_expires_at: string };
-export type QueryRequest = { question: string; thread_id: string; request_id: string; preferences?: TripPreferences };
+export type QueryRequest = { question: string; thread_id: string; request_id: string; preferences?: TripPreferences & ProfileRequest };
 export type QueryResponse = { answer: string; trip_map?: unknown; thread_id: string; request_id: string };
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -16,7 +18,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
-      ...init, cache: "no-store", signal: AbortSignal.timeout(path === "/query" ? 135000 : 15000),
+      ...init, cache: "no-store", signal: AbortSignal.timeout(path === "/query" ? 135000 : path.startsWith("/attachments") ? 100000 : 15000),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.token}`, ...init.headers },
     });
   } catch {
@@ -31,10 +33,28 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const sendQuery = (body: QueryRequest) => api<QueryResponse>("/query", { method: "POST", body: JSON.stringify(body) });
-export const listConversations = () => api<Conversation[]>("/conversations");
+// Titles are the start of the first message; leave out what was attached to it.
+export const listConversations = async () => (await api<Conversation[]>("/conversations"))
+  .map((c) => ({ ...c, title: c.title.replace(/\s+Attached: [\s\S]*$/, "") || c.title }));
 export const loadMessages = (id: string) => api<Message[]>(`/conversations/${id}/messages`);
 export const loadPending = (id: string) => api<PendingRequest | null>(`/conversations/${id}/pending`);
 export const deleteConversation = (id: string) => api<void>(`/conversations/${id}`, { method: "DELETE" });
+
+export type PlaceDetails = {
+  title: string; summary: string; link: string | null;
+  photo: { url: string; source: string; author: string; license: string } | null;
+};
+export const loadPlaceDetails = (places: { name: string; area: string; lat: number; lon: number }[]) =>
+  api<{ enabled: boolean; places: (PlaceDetails | null)[] }>("/places", { method: "POST", body: JSON.stringify({ places }) });
+
+export async function readFile(file: File, kind: "file" | "receipt"): Promise<Attachment> {
+  const pdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+  if (pdf && file.size > 5_000_000) throw new Error("That file is too big. PDFs can be up to 5 MB.");
+  if (!pdf && !file.type.startsWith("image/")) throw new Error("Add a JPG, PNG or WebP picture, or a PDF.");
+  const body = pdf ? file : await preparePicture(file);
+  return api<Attachment>(`/attachments/file?kind=${kind}`, { method: "POST", body, headers: { "Content-Type": pdf ? "application/pdf" : "image/jpeg" } });
+}
+export const readLink = (url: string) => api<Attachment>("/attachments/link", { method: "POST", body: JSON.stringify({ url }) });
 
 export async function checkHealth(): Promise<boolean> {
   try {

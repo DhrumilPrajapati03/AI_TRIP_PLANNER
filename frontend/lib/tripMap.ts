@@ -129,3 +129,18 @@ export function legPath(map: TripMap, index: number): [number, number][] {
   const leg = map.legs[index];
   return leg && leg.path.length > 1 ? leg.path : greatCircle(map.stops[index], map.stops[index + 1]);
 }
+
+/** "Kerala" for a Kochi → Munnar → Varkala trip; the city itself for a single stop. */
+export function tripTitle(map: TripMap): string | null {
+  const regions = map.stops.map((s) => s.name.split(",")[1]?.trim()).filter(Boolean);
+  if (map.stops.length > 1 && regions.length === map.stops.length && regions.every((r) => r === regions[0])) return regions[0];
+  const first = map.stops[0]?.name ?? map.weather?.city;
+  return first ? shortName(first) : null;
+}
+
+/** "7 days", "4 stops", "₹62,000": the facts shown next to a trip's name. */
+export function tripFacts(map: TripMap): string[] {
+  const days = tripDays(map.stops), total = formatMoney(map.costs?.total, map.costs?.currency);
+  return [days ? `${days} day${days === 1 ? "" : "s"}` : null, map.stops.length > 1 ? `${map.stops.length} stops` : null, total ? `about ${total}` : null]
+    .filter((f): f is string => f !== null);
+}

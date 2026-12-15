@@ -1,4 +1,5 @@
 import os
+import re
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlparse
 
@@ -13,6 +14,7 @@ class Settings:
     origins: tuple[str, ...]
     environment: str = "development"
     agent_timeout: int = 120  # the browser gives up at 135 s, the proxy at 150 s
+    wikimedia_contact: str = ""  # a web address or email; empty turns place photos off
 
     @property
     def auth_origin(self):
@@ -44,4 +46,7 @@ class Settings:
             raise RuntimeError("Production frontend origins must use HTTPS")
         if len(os.environ["TRIP_BACKEND_KEY"]) < 32:
             raise RuntimeError("TRIP_BACKEND_KEY must have at least 32 characters")
-        return cls(database_url, auth_url, os.environ["TRIP_BACKEND_KEY"], origins, environment)
+        contact = os.getenv("WIKIMEDIA_CONTACT", "").strip()
+        if contact and not re.fullmatch(r"https://[^\s()]{4,200}|[^\s()@]+@[^\s()@]+\.[^\s()@]+", contact, re.ASCII):
+            raise RuntimeError("WIKIMEDIA_CONTACT must be an https:// address or an email address")
+        return cls(database_url, auth_url, os.environ["TRIP_BACKEND_KEY"], origins, environment, wikimedia_contact=contact)

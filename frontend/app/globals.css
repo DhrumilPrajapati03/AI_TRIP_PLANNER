@@ -17,19 +17,77 @@
   --color-olive: #343c2c;
   --color-sage: #b8c78a;
   --radius-section: 3rem;
+  /* Signed-in app: the logo's navy, road green and gold, with a light and a dark set. */
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-fg: var(--fg);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-tint: var(--tint);
+  --color-on-tint: var(--on-tint);
+  --color-gold: #f5b83d;
 }
 
 :root {
   color-scheme: light;
+  --canvas: #f1f4f1;
+  --panel: #ffffff;
+  --fg: #16242f;
+  --soft: #56646d;
+  --line: #d9e0da;
+  --accent: #172a3a;
+  --on-accent: #ffffff;
+  --tint: #e2e9d4;
+  --on-tint: #38451e;
 }
 
 :root.dark {
   color-scheme: dark;
+  --canvas: #0d1820;
+  --panel: #15242f;
+  --fg: #eef3ee;
+  --soft: #a3b3b9;
+  --line: #273944;
+  --accent: #b8c78a;
+  --on-accent: #13212c;
+  --tint: #26372f;
+  --on-tint: #d3dfae;
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+  @apply bg-canvas text-fg;
 }
+
+/* Glass is for surfaces that float over a photo, the map or scrolling text. Everything else stays solid. */
+.glass {
+  background: color-mix(in oklab, var(--panel) 80%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  border: 1px solid color-mix(in oklab, var(--panel) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 14px 40px -14px rgb(15 30 40 / 0.35);
+}
+
+.dark .glass {
+  background: color-mix(in oklab, var(--panel) 84%, transparent);
+  border-color: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 40px -14px rgb(0 0 0 / 0.6);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .dark .glass { background: var(--panel); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .dark .glass { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+@keyframes step-in {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+.step-in { animation: step-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 /* MapLibre chrome, matched to the app theme. */
 .trip-map .maplibregl-ctrl-attrib {
@@ -104,9 +162,9 @@ body {
 }
 .rise-in { animation: rise-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
-dialog.auth-dialog::backdrop { background: rgb(11 43 48 / 0.55); backdrop-filter: blur(4px); }
+dialog.auth-dialog::backdrop, dialog.app-dialog::backdrop { background: rgb(11 43 48 / 0.55); backdrop-filter: blur(4px); }
 dialog.auth-dialog[open] { animation: rise-in 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .caret, .rise-in, dialog.auth-dialog[open] { animation: none; }
+  .caret, .rise-in, .step-in, dialog.auth-dialog[open] { animation: none; }
 }

@@ -19,7 +19,7 @@ export function AuthGate({ fresh = false }: { fresh?: boolean }) {
 
   if (isPending || refreshing) return <main className="grid min-h-dvh place-items-center text-slate-500" role="status">Loading your account…</main>;
   const recovery = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("token");
-  if (session?.user.emailVerified && !recovery) return <TripPlanner key={session.user.id} email={session.user.email} />;
+  if (session?.user.emailVerified && !recovery) return <TripPlanner key={session.user.id} userId={session.user.id} email={session.user.email} accountName={session.user.name ?? ""} />;
   // Signed out (or an expired session cookie): show the product page, which opens sign-in in a dialog.
   if (!session && !recovery) return <Landing notice={sessionError ? "We couldn't check your session. Sign in again." : undefined} />;
 

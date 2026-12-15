@@ -7,6 +7,17 @@
   handle /api/auth/* {
     reverse_proxy web:3000
   }
+  handle /api/attachments/file {
+    request_body {
+      max_size 5MB
+    }
+    uri strip_prefix /api
+    reverse_proxy api:8000 {
+      transport http {
+        response_header_timeout 90s
+      }
+    }
+  }
   handle_path /api/* {
     request_body {
       max_size 16KB

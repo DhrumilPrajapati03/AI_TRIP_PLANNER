@@ -22,8 +22,12 @@ async function mockAuth(page: Page, initiallySignedIn: boolean, initiallyVerifie
 }
 const thread = "10000000-0000-4000-8000-000000000001";
 
-async function authenticated(page: Page) {
+/** Someone who has been through the setup questions before on this device. */
+const setUp = (page: Page) => page.addInitScript((key) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ done: true, name: "Test" })); }, `trip-planner:${user.id}:profile`);
+
+async function authenticated(page: Page, newUser = false) {
   await mockAuth(page, true);
+  if (!newUser) await setUp(page);
   await page.route("http://127.0.0.1:8100/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "http://127.0.0.1:3100", "Access-Control-Allow-Headers": "authorization,content-type", "Access-Control-Allow-Methods": "GET,POST,DELETE" } });
@@ -65,6 +69,7 @@ test("signed-out visitors get the product page, and its choices carry into the p
   await dialog.getByLabel("Email", { exact: true }).fill("test@example.com");
   await dialog.getByLabel("Password", { exact: true }).fill("test-password-123");
   await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click({ timeout: 20000 });
   const composer = page.getByRole("textbox", { name: "Message the trip planner" });
   await expect(composer).toHaveValue(/6 days in Rajasthan/, { timeout: 20000 });
   await expect(page.getByRole("button", { name: /3 adults/ })).toBeVisible();
@@ -175,6 +180,7 @@ test("password sign-in and sign-out clear the authenticated view", async ({ page
   await dialog.getByLabel("Password", { exact: true }).fill("test-password-123");
   await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
   // The app's code loads on demand after sign-in; the dev server may still be compiling it.
+  await page.getByRole("button", { name: "Skip for now" }).click({ timeout: 20000 });
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Your whole trip, from one message." })).toBeVisible();
@@ -188,6 +194,7 @@ test("email verification refreshes the session before opening the planner", asyn
   await expect(page.getByRole("heading", { name: "Verify your email" })).toBeVisible();
   await page.getByLabel("Verification code", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Verify email", exact: true }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("textbox", { name: "Message the trip planner" })).toBeVisible();
 });
 
@@ -207,4 +214,175 @@ test("auth proxy rejects mutations without a same-origin header", async ({ reque
 test("auth proxy rejects oversized input before contacting Neon", async ({ request }) => {
   const response = await request.post("/api/auth/sign-in/email", { headers: { Origin: "http://127.0.0.1:3100" }, data: { email: "unused@example.invalid", password: "x".repeat(17000) } });
   expect(response.status()).toBe(413);
+});
+
+const demoMap = {
+  version: 2, stops: [{ name: "Munnar, Kerala, India", lat: 10.08, lon: 77.06, days: 2 }, { name: "Varkala, Kerala, India", lat: 8.73, lon: 76.72, days: 1 }],
+  places: [
+    { name: "Eravikulam National Park", category: "attraction", kind: "", area: "Munnar", lat: 10.22, lon: 77.07, stop: 0 },
+    { name: "Clifftop Café", category: "restaurant", kind: "", area: "Varkala", lat: 8.74, lon: 76.7, stop: 1 },
+  ],
+  legs: [{ mode: "direct", km: 150, minutes: null, path: [] }], weather: null, costs: { total: 30000, currency: "INR" },
+};
+const cors = { "Access-Control-Allow-Origin": "http://127.0.0.1:3100" };
+
+/** A server that answers with a mapped plan and lists the conversation afterwards, without map data in saved messages. */
+async function planner(page: Page) {
+  const asked: { question: string; thread_id: string; request_id: string; preferences?: Record<string, unknown> }[] = [];
+  const answer = "From the hills to the sea.\n\n## Where to eat\n- **Clifftop Café** does grilled fish at sunset, approx. INR 600 each.";
+  const list = () => asked.length ? [{ id: asked[0].thread_id, title: asked[0].question.slice(0, 48), updated_at: new Date().toISOString() }] : [];
+  await page.route("http://127.0.0.1:8100/query", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const body = route.request().postDataJSON(); asked.push(body);
+    return route.fulfill({ json: { answer, trip_map: demoMap, thread_id: body.thread_id, request_id: body.request_id }, headers: cors });
+  });
+  await page.route("http://127.0.0.1:8100/conversations", (route) => route.request().method() === "OPTIONS" ? route.fallback() : route.fulfill({ json: list(), headers: cors }));
+  await page.route("http://127.0.0.1:8100/conversations/*/messages", (route) => route.request().method() === "OPTIONS" ? route.fallback()
+    : route.fulfill({ json: asked.slice(0, 1).flatMap((a) => [{ id: "q", role: "user", content: a.question, request_id: a.request_id }, { id: "a", role: "assistant", content: answer, request_id: a.request_id, trip_map: null }]), headers: cors }));
+  await page.route("http://127.0.0.1:8100/conversations/*/pending", (route) => route.request().method() === "OPTIONS" ? route.fallback() : route.fulfill({ json: null, headers: cors }));
+  await page.route("http://127.0.0.1:8100/places", (route) => route.request().method() === "OPTIONS" ? route.fallback()
+    : route.fulfill({ json: { enabled: true, places: route.request().postDataJSON().places.map((p: { name: string }) => p.name.startsWith("Eravikulam")
+      ? { title: p.name, summary: "A park known for its wild goats.", link: "https://en.wikipedia.org/wiki/Eravikulam_National_Park", photo: null } : null) }, headers: cors }));
+  return asked;
+}
+
+test("new users are asked how they travel, and the answers go with the first request", async ({ page }) => {
+  await authenticated(page, true);
+  const asked = await planner(page);
+  await page.goto("/");
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  await page.getByLabel("What should we call you?").fill("");
+  await expect(next).toBeDisabled();
+  await page.getByLabel("What should we call you?").fill("Asha");
+  await page.getByLabel(/Which city/).fill("Ahmedabad");
+  await next.click();
+  await expect(page.getByRole("heading", { name: "Your next trip" })).toBeFocused();
+  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await page.getByLabel("Where would you like to go?").fill("Munnar");
+  await page.getByRole("button", { name: "Add place" }).click();
+  await page.getByLabel("Where would you like to go?").fill("Varkala");
+  await next.click();
+  await page.getByRole("button", { name: "Solo" }).click();
+  await page.getByRole("button", { name: "Mid-range" }).click();
+  await next.click(); await next.click();
+  await page.getByRole("button", { name: "Street food" }).click();
+  await page.getByRole("button", { name: "Vegetarian" }).click();
+  await next.click();
+  await page.getByLabel(/In your own words/).fill("No early starts.");
+  await next.click();
+  await page.getByRole("button", { name: "Plan my trip" }).click();
+  await expect(page.getByRole("textbox", { name: "Message the trip planner" })).toHaveValue("Plan a trip to Munnar and Varkala");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("From the hills to the sea.")).toBeVisible();
+  expect(asked[0].preferences).toEqual({ adults: 1, children: 0, rooms: 1, budget: "mid-range", interests: [], origin: "Ahmedabad",
+    company: "solo", diet: ["vegetarian"], about: "Likes eating at: street food. No early starts." });
+  // Asked once only.
+  await page.reload();
+  await expect(page.getByText("From the hills to the sea.")).toBeVisible();
+});
+
+test("a plan answers with place cards that can be saved, and its route survives a reload", async ({ page }) => {
+  await authenticated(page);
+  const asked = await planner(page);
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "Message the trip planner" }).fill("Hills and sea");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("A park known for its wild goats.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Varkala" }).getByText(/^Clifftop Café does grilled fish/)).toBeVisible();
+  await page.getByRole("button", { name: "Save Eravikulam National Park" }).click();
+  await page.getByRole("tab", { name: "Full plan and costs" }).click();
+  await expect(page.getByRole("heading", { name: "Where to eat" })).toBeVisible();
+
+  // The saved messages carry no map, as before migration 002; this browser's copy fills it in.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Eravikulam National Park" })).toBeVisible();
+
+  const sections = page.getByRole("navigation", { name: "Sections" });
+  await sections.getByRole("button", { name: "Trips" }).click();
+  await expect(page.getByRole("button", { name: "Open Hills and sea" }).first()).toContainText("3 days");
+  await sections.getByRole("button", { name: "Saved" }).click();
+  await page.getByRole("checkbox", { name: "Include Eravikulam National Park" }).check();
+  await page.getByRole("button", { name: "Plan a trip with it" }).click();
+  await expect(page.getByRole("textbox", { name: "Message the trip planner" })).toHaveValue("Plan a trip that includes Eravikulam National Park (Munnar)");
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "Saved" })).toBeVisible();
+
+  // An agent works inside the trip it is given.
+  await sections.getByRole("button", { name: "Agents" }).click();
+  await page.getByRole("button", { name: "Use Packing list" }).click();
+  await page.getByRole("button", { name: "Start Packing list" }).click();
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1].thread_id).toBe(asked[0].thread_id);
+  expect(asked[1].question).toContain("Packing list for my trip (Munnar, Varkala)");
+});
+
+test("explore puts a route in the message box and own agents can be made and run", async ({ page }) => {
+  await authenticated(page);
+  const asked = await planner(page);
+  await page.goto("/?view=explore");
+  await page.getByRole("button", { name: "Mountains" }).click();
+  await expect(page.getByRole("button", { name: "Plan 5 days in Goa" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Plan 7 days in Ladakh" }).click();
+  await expect(page.getByRole("textbox", { name: "Message the trip planner" })).toHaveValue(/7-day trip to Ladakh, India, through Leh, Nubra Valley and Pangong Lake/);
+  expect(asked).toHaveLength(0);
+
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Agents" }).click();
+  await page.getByRole("button", { name: "Make an agent" }).click();
+  await page.getByLabel("Name").fill("Bookshop finder");
+  await page.getByLabel("What should it do?").fill("Find three good bookshops.");
+  await page.getByRole("button", { name: "Save agent" }).click();
+  await page.getByRole("button", { name: "Use Bookshop finder" }).click();
+  await page.getByLabel("Place").fill("Jaipur");
+  await page.getByRole("button", { name: "Start Bookshop finder" }).click();
+  await expect.poll(() => asked[0]?.question).toBe("Bookshop finder for Jaipur: Find three good bookshops.");
+});
+
+test("a booking and a link can be added to the message", async ({ page }) => {
+  await authenticated(page);
+  const asked = await planner(page);
+  const uploads: { url: string; type: string; size: number }[] = [];
+  await page.route("http://127.0.0.1:8100/attachments/**", async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fallback();
+    if (request.url().endsWith("/link")) {
+      return request.postDataJSON().url.includes("private") ? route.fulfill({ status: 422, json: { error: "We couldn't find trip details on that page." }, headers: cors })
+        : route.fulfill({ json: { title: "Munnar guide", details: ["Visit October to March"] }, headers: cors });
+    }
+    uploads.push({ url: request.url(), type: request.headers()["content-type"], size: request.postDataBuffer()?.length ?? 0 });
+    return route.fulfill({ json: { title: "Hotel in Munnar", details: ["Check-in 14 Jan 2027", "2 adults"] }, headers: cors });
+  });
+  await page.goto("/");
+  const plus = page.getByRole("button", { name: "Add a file, link or receipt" });
+  const send = page.getByRole("button", { name: "Send", exact: true });
+
+  await plus.click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /^Add a receipt/ }).click();
+  await (await chooser).setFiles("public/hero/kerala.jpg");
+  await expect(page.getByText("Hotel in Munnar")).toBeVisible();
+  expect(uploads[0].url).toContain("kind=receipt");
+  expect(uploads[0].type).toBe("image/jpeg");
+  expect(uploads[0].size).toBeGreaterThan(1000);
+
+  // A failed link explains itself, sends nothing, and makes way for the next one.
+  await plus.click();
+  await page.getByRole("button", { name: /^Add a link/ }).click();
+  await page.getByLabel("Web address").fill("https://example.com/private");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("We couldn't find trip details on that page.")).toBeVisible();
+  expect(asked).toHaveLength(0);
+  await plus.click();
+  await page.getByRole("button", { name: /^Add a link/ }).click();
+  await page.getByLabel("Web address").fill("https://example.com/munnar");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Munnar guide")).toBeVisible();
+  await expect(page.getByText("We couldn't find trip details on that page.")).toHaveCount(0);
+  await expect(plus).toBeDisabled();
+
+  await send.click();
+  await expect.poll(() => asked[0]?.question).toBe("Plan a trip around Hotel in Munnar and Munnar guide\n\nAttached: Hotel in Munnar\n- Check-in 14 Jan 2027\n- 2 adults\n\nAttached: Munnar guide\n- Visit October to March");
+  await expect(page.getByText("Plan a trip around Hotel in Munnar and Munnar guide", { exact: true }).last()).toBeVisible();
+  await page.locator("summary", { hasText: "Hotel in Munnar" }).click();
+  await expect(page.getByText("Check-in 14 Jan 2027")).toBeVisible();
 });
