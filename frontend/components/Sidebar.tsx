@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MessageSquare, Plane, Plus, Trash2 } from "lucide-react";
+import { MessageSquare, Plus, Trash2 } from "lucide-react";
+import { WayfoldLogo } from "@/components/brand/Wayfold";
 import { checkHealth } from "@/lib/api";
 import type { Conversation } from "@/lib/api";
 
@@ -43,10 +44,7 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete }: 
   return (
     <div className="flex h-full flex-col bg-slate-100 dark:bg-slate-900">
       <div className="flex items-center gap-2 px-4 pt-4 pb-3">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950">
-          <Plane className="size-4" />
-        </span>
-        <span className="font-semibold tracking-tight text-slate-900 dark:text-slate-100">Trip Planner</span>
+        <WayfoldLogo className="text-base text-slate-900 dark:text-slate-100" />
       </div>
 
       <div className="px-3">
