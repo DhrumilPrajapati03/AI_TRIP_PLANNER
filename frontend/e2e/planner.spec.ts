@@ -39,6 +39,7 @@ async function authenticated(page: Page, newUser = false) {
 }
 
 test("signed-out visitors get the product page, and its choices carry into the planner", async ({ page }) => {
+  test.slow(); // The live map is drawn without a graphics card on CI, so every step takes seconds.
   await mockAuth(page, false);
   await page.route("http://127.0.0.1:8100/**", (route) => route.fulfill({ json: [], headers: { "Access-Control-Allow-Origin": "http://127.0.0.1:3100" } }));
   await page.goto("/");
