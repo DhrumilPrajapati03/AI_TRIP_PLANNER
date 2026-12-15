@@ -1,5 +1,6 @@
 import time
 import unittest
+from unittest.mock import patch
 
 import httpx
 import jwt
@@ -35,6 +36,12 @@ class NeonTokenTests(unittest.IsolatedAsyncioTestCase):
     async def test_valid_signature_and_key_cache(self):
         self.assertEqual(await self.verifier.verify(self.token()), "00000000-0000-4000-8000-000000000001")
         await self.verifier.verify(self.token())
+        self.assertEqual(self.fetches, 1)
+
+    async def test_keys_load_on_a_machine_that_has_just_started(self):
+        # time.monotonic() can count from boot, so it is close to zero on a fresh server.
+        with patch("backend.auth.time.monotonic", return_value=5.0):
+            await self.verifier.verify(self.token())
         self.assertEqual(self.fetches, 1)
 
     async def test_expiry_issuer_audience_and_subject_are_checked(self):

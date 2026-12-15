@@ -61,6 +61,8 @@ uv run python -m unittest discover -s tests -v
 uv run pip-audit --disable-pip --no-deps -r requirements.txt
 ```
 
+The audit lists four `orjson` advisories that have no fixed release yet. CI ignores exactly those four; the reason is in the workflow file. Keep LangSmith tracing off until they are fixed.
+
 ```sh
 cd frontend
 npm run lint

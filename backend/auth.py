@@ -11,7 +11,7 @@ class TokenVerifier:
     """Verify Ed25519 tokens with bounded, cached keys from the configured issuer only."""
     def __init__(self, client, settings):
         self.client, self.settings = client, settings
-        self.keys, self.loaded_at = {}, 0.0
+        self.keys, self.loaded_at = {}, float("-inf")  # never loaded
         self.lock = asyncio.Lock()
 
     async def _refresh(self):
