@@ -99,6 +99,21 @@ def rate_limit_message(exc):
     return f"The AI planner is busy right now. Please try again{wait or ' in a minute'}."
 
 
+def connection_pool(url):
+    """Neon closes idle connections when the database sleeps, so test each one before handing it out."""
+    async def check(connection):
+        try:
+            await AsyncConnectionPool.check_connection(connection)
+        except Exception:
+            # The others are probably dead too. Replace them all now: the pool alone retries them one by one, with growing waits.
+            await pool.check()
+            raise
+
+    pool = AsyncConnectionPool(url, min_size=0, max_size=5, timeout=10, check=check,
+        kwargs={"connect_timeout": 10, "prepare_threshold": None}, open=False)
+    return pool
+
+
 def create_app(settings: Settings | None = None):
     @asynccontextmanager
     async def lifespan(app):
@@ -109,8 +124,7 @@ def create_app(settings: Settings | None = None):
             app.state.verifier = TokenVerifier(client, app.state.settings)
             app.state.attachments = Attachments(client)
             app.state.places = PlaceDetails(client, app.state.settings.wikimedia_contact)
-            async with AsyncConnectionPool(app.state.settings.database_url, min_size=0, max_size=5,
-                timeout=10, kwargs={"connect_timeout": 10, "prepare_threshold": None}, open=False) as pool:
+            async with connection_pool(app.state.settings.database_url) as pool:
                 app.state.pool = pool
                 yield
 
