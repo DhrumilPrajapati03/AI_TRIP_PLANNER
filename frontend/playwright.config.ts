@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e", fullyParallel: true,
+  // CI has no graphics card, so the live map on the landing page makes every step there take seconds.
+  timeout: 90_000, expect: { timeout: 15_000 },
   use: { baseURL: "http://127.0.0.1:3100", trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
