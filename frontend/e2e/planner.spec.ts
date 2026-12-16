@@ -76,6 +76,40 @@ test("signed-out visitors get the product page, and its choices carry into the p
   await expect(page.getByRole("button", { name: /3 adults/ })).toBeVisible();
 });
 
+test("a forgotten password is reset with a code typed into the app", async ({ page }) => {
+  await mockAuth(page, false);
+  let sent = 0;
+  await page.route("**/api/auth/email-otp/request-password-reset", (route) => { sent += 1; return route.fulfill({ json: { success: true } }); });
+  await page.route("**/api/auth/email-otp/reset-password", (route) => {
+    expect(route.request().postDataJSON()).toMatchObject({ email: "test@example.com", password: "a-new-password-123" });
+    return route.request().postDataJSON().otp === "123456" ? route.fulfill({ json: { success: true } })
+      : route.fulfill({ status: 400, json: { code: "INVALID_OTP", message: "Invalid OTP" } });
+  });
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: "Sign in", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Forgot password?" }).click();
+  await dialog.getByLabel("Email", { exact: true }).fill("test@example.com");
+  await dialog.getByRole("button", { name: "Send code" }).click();
+  await expect(dialog.getByRole("status")).toContainText("a code is on its way");
+
+  await dialog.getByRole("button", { name: "Send a new code" }).click();
+  await expect.poll(() => sent).toBe(2);
+  await expect(dialog.getByRole("button", { name: "Update password" })).toBeEnabled();
+
+  await dialog.getByLabel("Reset code").fill("000000");
+  await dialog.getByLabel("New password").fill("a-new-password-123");
+  await dialog.getByRole("button", { name: "Update password" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("That code isn't right");
+
+  // The password is kept, so only the code has to be typed again.
+  await dialog.getByLabel("Reset code").fill("123456");
+  await dialog.getByRole("button", { name: "Update password" }).click();
+  await expect(dialog.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(dialog.getByRole("status")).toContainText("Password updated");
+  await expect(dialog.getByLabel("Email", { exact: true })).toHaveValue("test@example.com");
+});
+
 test("sign-in, signup and password recovery forms are accessible", async ({ page }) => {
   await mockAuth(page, false);
   await page.goto("/");
@@ -86,7 +120,7 @@ test("sign-in, signup and password recovery forms are accessible", async ({ page
   await expect(dialog.getByLabel("Password")).toHaveAttribute("minlength", "12");
   await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
   await dialog.getByRole("button", { name: "Forgot password?" }).click();
-  await expect(dialog.getByRole("button", { name: "Send reset link" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Send code" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
