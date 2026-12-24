@@ -6,6 +6,7 @@ from langchain_core.messages import AIMessage
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
+from agent.progress import describe, report
 from backend.runner import rate_limit_details
 from prompt_library.prompt import system_prompt
 from tools.currency_conversion_tool import CurrencyConverterTool
@@ -127,11 +128,13 @@ class GraphBuilder():
                                     - retry_after * self.token_budget / 60)
                 if not self._time_for_tools(messages):
                     return None
+                report(f"Waiting about {retry_after} seconds for the AI service")
                 time.sleep(retry_after)
         return None
 
     def _write(self, messages):
         """Write the plan without lookups, trimming further if the size was underestimated."""
+        report("Writing your plan")
         for extra in (0, 700, 1400):
             try:
                 return self._ask(self.llm, self._fit(messages, False, extra), False, extra)
@@ -144,6 +147,7 @@ class GraphBuilder():
         history = state["messages"]
         messages = [self.system_prompt] + history
         calls = sum(len(getattr(message, "tool_calls", []) or []) for message in history)
+        report("Putting your plan together" if calls else "Reading your request")
         response = self._look_up(messages) if calls < MAX_CALLS else None
         if response is not None:
             requested = len(getattr(response, "tool_calls", []) or [])
@@ -155,6 +159,8 @@ class GraphBuilder():
         return {"messages": [self._write(messages)]}
 
     def tool_function(self, state: MessagesState):
+        for call in getattr(state["messages"][-1], "tool_calls", None) or []:
+            report(describe(call.get("name", ""), call.get("args")))
         node = ToolNode(tools=self.tools, handle_tool_errors="This provider is unavailable. Do not guess missing data.")
         result = node.invoke(state)
         for message in result["messages"]:

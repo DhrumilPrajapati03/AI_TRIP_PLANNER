@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Map as MapIcon, Menu, MessageSquare, Wand2, X } from "lucide-react";
-import { deleteConversation, listConversations, loadMessages, loadPending, sendQuery, type Conversation, type Message, type QueryRequest } from "@/lib/api";
+import { deleteConversation, watchProgress, listConversations, loadMessages, loadPending, sendQuery, type Conversation, type Message, type QueryRequest } from "@/lib/api";
 import { authClient } from "@/lib/auth/client";
 import { splitAttachments } from "@/lib/attachments";
 import { keepMaps, parseAgents, parseKept, parseSaved, placeId, type KeptMap } from "@/lib/library";
@@ -39,6 +39,7 @@ export function TripPlanner({ userId, email, accountName }: { userId: string; em
   const [messages, setMessages] = useState<Record<string, Message[]>>({});
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [steps, setSteps] = useState<string[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState("");
   const [initializing, setInitializing] = useState(true);
@@ -161,6 +162,8 @@ export function TripPlanner({ userId, email, accountName }: { userId: string; em
       const keep = retry ? previous.slice(0, previous.findLastIndex((m) => m.role === "user")) : previous;
       return { ...old, [id]: [...keep, { id: `user-${body.request_id}`, role: "user", content: body.question }] };
     });
+    setSteps([]);
+    const stopProgress = watchProgress(body.request_id, setSteps);
     try {
       const result = await sendQuery(body);
       attempts.current.delete(id);
@@ -171,6 +174,7 @@ export function TripPlanner({ userId, email, accountName }: { userId: string; em
       setMessages((old) => ({ ...old, [id]: [...(old[id] ?? []), { id: `error-${body.request_id}`, role: "assistant", content: (e as Error).message, error: true }] }));
     } finally {
       try { setConversations(await listConversations()); } catch { /* preserve the visible result on a transient list failure */ }
+      stopProgress(); setSteps([]);
       setPendingId(null); busy.current = false;
     }
   };
@@ -282,7 +286,7 @@ export function TripPlanner({ userId, email, accountName }: { userId: string; em
                       <ChatMessage message={m} onRetry={m.error && i === activeMessages.length - 1 && !pendingId ? () => void send("", true, activeId) : undefined}
                         places={{ isSaved: (id) => savedIds.has(id), onSave: togglePlace, onShowMap: m === mapMessage ? showOnMap : undefined }} />
                     </div>)}
-                    {isPending && <ThinkingMessage />}
+                    {isPending && <ThinkingMessage steps={steps} />}
                     {!pendingId && activeMessages.at(-1)?.role === "assistant" && !activeMessages.at(-1)?.error && (
                       <div className="flex flex-wrap gap-2 sm:pl-11" role="group" aria-label="Refine this plan">
                         {REFINEMENTS.map((text) => (

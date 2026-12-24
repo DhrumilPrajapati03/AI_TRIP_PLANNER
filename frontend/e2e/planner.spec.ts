@@ -173,6 +173,38 @@ test("the map opens only after a question and trip options reach the API", async
   await expect(page.getByRole("button", { name: "Make it more budget-friendly" })).toBeVisible();
 });
 
+test("while a plan is made, the steps the planner takes are shown", async ({ page }) => {
+  await authenticated(page);
+  let finish = () => {};
+  const done = new Promise<void>((resolve) => { finish = resolve; });
+  let checks = 0;
+  const headers = { "Access-Control-Allow-Origin": "http://127.0.0.1:3100" };
+  await page.route("http://127.0.0.1:8100/query/*/progress", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    checks += 1;
+    expect(route.request().headers().authorization).toBe("Bearer test-access-token");
+    return route.fulfill({ json: { steps: ["Reading your request", "Finding stays, sights and food in Munnar", "Checking the weather in Munnar"] }, headers });
+  });
+  await page.route("http://127.0.0.1:8100/query", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const body = route.request().postDataJSON();
+    await done;
+    return route.fulfill({ json: { answer: "Your Munnar plan", thread_id: body.thread_id, request_id: body.request_id }, headers });
+  });
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "Message the trip planner" }).fill("Plan Munnar");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Checking the weather in Munnar…")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Done so far" }).getByRole("listitem")).toHaveText(["Reading your request", "Finding stays, sights and food in Munnar"]);
+
+  finish();
+  await expect(page.getByText("Your Munnar plan")).toBeVisible();
+  await expect(page.getByText("Checking the weather in Munnar…")).toHaveCount(0);
+  const after = checks;
+  await page.waitForTimeout(2500);
+  expect(checks, "checks stop once the answer arrives").toBe(after);
+});
+
 test("saved conversations reload from the server and deletion persists", async ({ page }) => {
   await authenticated(page);
   let deleted = false;

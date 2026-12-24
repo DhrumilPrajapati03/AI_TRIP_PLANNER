@@ -36,6 +36,8 @@ def _worker(connection, history):
         import os
         os.environ["LANGSMITH_TRACING"] = "false"
         os.environ["LANGCHAIN_TRACING_V2"] = "false"
+        from agent import progress
+        progress.sink = lambda text: connection.send({"progress": text})
         from agent.agentic_workflow import GraphBuilder
         from utils import trip_map
         trip_map.collector.reset()
@@ -89,8 +91,10 @@ def bounded_history(messages, question, budget=14000):
     return chosen + [{"role": "user", "content": question}]
 
 
-async def run_agent(history, timeout=120):
-    """Kill timed-out synchronous providers instead of leaving threads running."""
+async def run_agent(history, timeout=120, on_progress=None):
+    """Kill timed-out synchronous providers instead of leaving threads running.
+
+    The worker may send progress lines before its result; each is passed to on_progress."""
     context = multiprocessing.get_context("spawn")
     receiver, sender = context.Pipe(duplex=False)
     process = context.Process(target=_worker, args=(sender, history), daemon=True)
@@ -98,11 +102,16 @@ async def run_agent(history, timeout=120):
     sender.close()
     try:
         async with asyncio.timeout(timeout):
-            while not receiver.poll():
-                if not process.is_alive():
-                    raise RuntimeError("Agent process stopped")
-                await asyncio.sleep(0.05)
-            result = await asyncio.to_thread(receiver.recv)
+            while True:
+                while not receiver.poll():
+                    if not process.is_alive():
+                        raise RuntimeError("Agent process stopped")
+                    await asyncio.sleep(0.05)
+                result = await asyncio.to_thread(receiver.recv)
+                if "progress" not in result:
+                    break
+                if on_progress:
+                    on_progress(str(result["progress"])[:120])
             if result.get("error") == "rate_limited":
                 raise AgentRateLimited(result.get("retry_after"), bool(result.get("daily")))
             if "error" in result:

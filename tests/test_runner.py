@@ -16,6 +16,13 @@ def successful_provider(connection, history):
     connection.close()
 
 
+def chatty_provider(connection, history):
+    for step in ("Reading your request", "Checking the weather in Munnar"):
+        connection.send({"progress": step})
+    connection.send({"answer": "Test itinerary"})
+    connection.close()
+
+
 class ProcessIsolationTests(unittest.IsolatedAsyncioTestCase):
     async def test_hung_provider_is_terminated(self):
         before = {child.pid for child in multiprocessing.active_children()}
@@ -40,3 +47,10 @@ class ProcessIsolationTests(unittest.IsolatedAsyncioTestCase):
         with patch("backend.runner._worker", successful_provider):
             result = await run_agent([], timeout=10)
         self.assertEqual((result.answer, result.trip_map), ("Test itinerary", None))
+
+    async def test_progress_arrives_before_the_result(self):
+        steps = []
+        with patch("backend.runner._worker", chatty_provider):
+            result = await run_agent([], timeout=10, on_progress=steps.append)
+        self.assertEqual(steps, ["Reading your request", "Checking the weather in Munnar"])
+        self.assertEqual(result.answer, "Test itinerary")

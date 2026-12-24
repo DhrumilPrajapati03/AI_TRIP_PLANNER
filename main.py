@@ -119,6 +119,7 @@ def create_app(settings: Settings | None = None):
     async def lifespan(app):
         app.state.settings = settings or Settings.from_env()
         app.state.slots = asyncio.Semaphore(2)
+        app.state.progress = {}  # request id -> (user id, steps so far); only while the agent runs
         async with httpx.AsyncClient(timeout=10, limits=httpx.Limits(max_connections=20)) as client:
             app.state.http = client
             app.state.verifier = TokenVerifier(client, app.state.settings)
@@ -215,6 +216,12 @@ def create_app(settings: Settings | None = None):
         details: PlaceDetails = request.app.state.places
         return {"enabled": details.enabled, "places": await details.find(body.places)}
 
+    @application.get("/query/{request_id}/progress")
+    async def progress(request_id: UUID, request: Request, store: Store = Depends(authenticated_store)):
+        """What the planner is doing for a running request. Kept in memory only, so it is empty on another server."""
+        owner, steps = request.app.state.progress.get(str(request_id), (None, []))
+        return {"steps": list(steps) if owner == store.user_id else []}
+
     @application.post("/query", response_model=QueryResponse)
     async def query(body: QueryRequest, request: Request, store: Store = Depends(authenticated_store)):
         if request.app.state.slots.locked():
@@ -226,9 +233,16 @@ def create_app(settings: Settings | None = None):
                 return {"answer": reservation["answer"], "trip_map": clean_trip_map(reservation.get("trip_map")),
                         "thread_id": body.thread_id, "request_id": body.request_id}
             attempt = reservation["attempt_id"]
+            steps: list[str] = []
+            request.app.state.progress[str(body.request_id)] = (store.user_id, steps)
+
+            def on_progress(text):
+                if text and (not steps or steps[-1] != text) and len(steps) < 30:
+                    steps.append(text)
             try:
                 history = await store.messages(body.thread_id)
-                result = await run_agent(bounded_history(history, body.question + describe(body.preferences)), request.app.state.settings.agent_timeout)
+                result = await run_agent(bounded_history(history, body.question + describe(body.preferences)), request.app.state.settings.agent_timeout, on_progress)
+                request.app.state.progress.pop(str(body.request_id), None)
                 trip_map = clean_trip_map(result.trip_map)
                 committed = await store.finish(str(body.request_id), attempt, result.answer, trip_map)
                 answer = committed.get("answer", result.answer)
@@ -236,6 +250,7 @@ def create_app(settings: Settings | None = None):
                     trip_map = clean_trip_map(committed["trip_map"])
                 return {"answer": answer, "trip_map": trip_map, "thread_id": body.thread_id, "request_id": body.request_id}
             except BaseException as exc:
+                request.app.state.progress.pop(str(body.request_id), None)
                 try:
                     await asyncio.shield(store.rpc("trip_fail_request", p_request_id=str(body.request_id), p_attempt_id=attempt))
                 except Exception:

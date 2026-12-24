@@ -54,6 +54,36 @@ class APITests(TestCase):
         self.assertEqual(self.client.post("/query", content=b"x" * 17000).status_code, 413)
         self.store.rpc.assert_not_awaited()
 
+    def test_progress_is_shown_only_to_its_owner_while_running(self):
+        self.authorized()
+        self.store.user_id = "00000000-0000-4000-8000-000000000001"
+        seen = {}
+
+        async def planner(history, timeout, on_progress):
+            for step in ("Reading your request", "Reading your request", "Checking the weather in Munnar"):
+                on_progress(step)
+            seen["running"] = self.app.state.progress[self.body["request_id"]]
+            return AgentResult("Itinerary")
+
+        with patch("main.run_agent", planner):
+            self.assertEqual(self.client.post("/query", json=self.body).status_code, 200)
+        self.assertEqual(seen["running"], (self.store.user_id, ["Reading your request", "Checking the weather in Munnar"]))
+        self.assertEqual(self.app.state.progress, {}, "steps are dropped once the answer is ready")
+
+        path = f"/query/{self.body['request_id']}/progress"
+        self.app.state.progress[self.body["request_id"]] = (self.store.user_id, ["Writing your plan"])
+        self.assertEqual(self.client.get(path).json(), {"steps": ["Writing your plan"]})
+        self.app.state.progress[self.body["request_id"]] = ("someone-else", ["Writing your plan"])
+        self.assertEqual(self.client.get(path).json(), {"steps": []})
+        self.assertEqual(self.client.get("/query/not-a-uuid/progress").status_code, 422)
+
+    def test_progress_is_dropped_when_planning_fails(self):
+        self.authorized()
+        self.store.user_id = "00000000-0000-4000-8000-000000000001"
+        with patch("main.run_agent", AsyncMock(side_effect=TimeoutError())):
+            self.assertEqual(self.client.post("/query", json=self.body).status_code, 504)
+        self.assertEqual(self.app.state.progress, {})
+
     def test_success_commits_and_cached_retry_does_not_call_model(self):
         self.authorized()
         with patch("main.run_agent", AsyncMock(return_value=AgentResult("Itinerary"))) as model:

@@ -133,7 +133,8 @@ export function ChatMessage({ message, onRetry, places }: { message: Message; on
   );
 }
 
-export function ThinkingMessage() {
+/** While a plan is made: what the planner is doing now, with the finished steps above it. */
+export function ThinkingMessage({ steps = [] }: { steps?: string[] }) {
   const [seconds, setSeconds] = useState(0);
 
   useEffect(() => {
@@ -141,20 +142,26 @@ export function ThinkingMessage() {
     return () => clearInterval(timer);
   }, []);
 
+  const done = steps.slice(0, -1).slice(-4);
+  const now = steps.at(-1) ?? "Checking weather, places and costs";
   return (
     <div className="flex gap-3">
       <AgentAvatar />
-      <div className="flex items-center gap-3 py-1.5 text-sm text-soft">
-        <span className="flex gap-1">
-          {[0, 150, 300].map((delay) => (
-            <span
-              key={delay}
-              className="size-1.5 animate-bounce rounded-full bg-gold"
-              style={{ animationDelay: `${delay}ms` }}
-            />
-          ))}
-        </span>
-        Checking weather, places and costs… {seconds > 0 && <span className="tabular-nums">{seconds}s</span>}
+      <div className="min-w-0 py-1.5 text-sm text-soft">
+        {done.length > 0 && <ul className="mb-2 space-y-1.5" aria-label="Done so far">
+          {done.map((step, i) => <li key={`${i}-${step}`} className="flex items-start gap-2">
+            <Check className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
+            <span className="break-words">{step}</span>
+          </li>)}
+        </ul>}
+        <p className="flex items-start gap-2 text-fg">
+          <span className="mt-1.5 flex shrink-0 gap-1" aria-hidden>
+            {[0, 150, 300].map((delay) => (
+              <span key={delay} className="size-1.5 animate-bounce rounded-full bg-gold" style={{ animationDelay: `${delay}ms` }} />
+            ))}
+          </span>
+          <span className="break-words">{now}… {seconds > 0 && <span className="text-soft tabular-nums">{seconds}s</span>}</span>
+        </p>
       </div>
     </div>
   );

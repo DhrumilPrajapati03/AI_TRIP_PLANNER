@@ -33,6 +33,31 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const sendQuery = (body: QueryRequest) => api<QueryResponse>("/query", { method: "POST", body: JSON.stringify(body) });
+
+/**
+ * Calls onSteps with what the planner is doing for a running request, until the returned stop() is called.
+ * One sign-in token is fetched for the whole wait, instead of one per check. Failures only end the updates.
+ */
+export function watchProgress(requestId: string, onSteps: (steps: string[]) => void): () => void {
+  let stopped = false, timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => { stopped = true; clearTimeout(timer); };
+  void (async () => {
+    const { data } = await authClient.token({ fetchOptions: { headers: { "X-Force-Fetch": "true" } } }).catch(() => ({ data: null }));
+    const check = async () => {
+      if (stopped || !data?.token) return;
+      try {
+        const response = await fetch(`${API_URL}/query/${requestId}/progress`, {
+          cache: "no-store", signal: AbortSignal.timeout(5000), headers: { Authorization: `Bearer ${data.token}` } });
+        if (response.status === 401 || response.status === 403) return stop();
+        const result = response.ok ? await response.json() : null;
+        if (!stopped && Array.isArray(result?.steps)) onSteps(result.steps.filter((s: unknown) => typeof s === "string"));
+      } catch { /* try again on the next tick */ }
+      if (!stopped) timer = setTimeout(check, 1500);
+    };
+    timer = setTimeout(check, 800);
+  })();
+  return stop;
+}
 // Titles are the start of the first message; leave out what was attached to it.
 export const listConversations = async () => (await api<Conversation[]>("/conversations"))
   .map((c) => ({ ...c, title: c.title.replace(/\s+Attached: [\s\S]*$/, "") || c.title }));
