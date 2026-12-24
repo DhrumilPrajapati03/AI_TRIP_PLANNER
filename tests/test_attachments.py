@@ -20,6 +20,24 @@ def reply(content, status=200):
     return httpx.Response(status, json={"choices": [{"message": {"content": content}}]})
 
 
+
+def simple_pdf(text):
+    """A minimal one-page PDF that shows the given line of text."""
+    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+               b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+               b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream),
+               b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)
+    return bytes(out)
+
 class ReaderTests(TestCase):
     def run_with(self, handler, job):
         async def run():
@@ -49,6 +67,9 @@ class ReaderTests(TestCase):
         self.assertEqual(self.status(lambda r: reply("", 429), job), 429)
         self.assertEqual(self.status(lambda r: reply("", 500), job), 502)
         self.assertEqual(self.status(lambda r: reply("{broken}"), job), 502)
+
+    def test_text_is_read_from_a_real_pdf(self):
+        self.assertIn("Check-in 14 Jan 2027", asyncio.run(pdf_text(simple_pdf("Check-in 14 Jan 2027"))))
 
     def test_damaged_pdf(self):
         with self.assertRaises(HTTPException) as caught:
